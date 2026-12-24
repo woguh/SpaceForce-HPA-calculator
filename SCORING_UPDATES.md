@@ -1,19 +1,54 @@
-# Updating HPA standards
+# Updating the HPA standards
 
-The Standards library renders the exact `USSF_HPA_DISCRETE_TABLES` object used by the scoring engine. Do not maintain a second copy of scoring rows in UI components.
+Every scoring number lives in one file: [`src/standards/current.json`](src/standards/current.json). The calculator, goal planner, slider limits and Standards tab all read it, so updating that file updates the whole site.
 
-1. Obtain the new published scoresheets and guidance. Keep the previous release in Git history and record the new document URL, date, and release ID in `src/data/scoringRelease.ts`.
-2. Update `src/data/ussfScoringTables.ts` for all affected sex/age/event combinations. Rows are `[performance threshold, points]`. Run thresholds are seconds in ascending order; other events use descending thresholds. Plank thresholds are seconds. Reps and shuttles are integers. The final row is the passing event minimum.
-3. If altitude or walk rules change, update `RUN_ALTITUDE_CORRECTION_TABLE`, `WALK_ALTITUDE_CORRECTION_TABLE`, and applicable altitude rules in `src/data/scoringStandards.ts` / `src/data/installations.ts`. Review `getHamrAltitudeBonusShuttles` and the run correction logic in `src/utils/calculator.ts` when the publication changes the calculation rules, rather than only row values.
-4. Update source descriptions in `src/data/scoringStandards.ts`. The chart PDF is a hosted copy; identify its provenance honestly. A date in the release manifest describes the installed chart version, not a claim that no newer guidance exists.
-5. For a revised standalone waist chart, update `WAIST_RATIO_FAIL_THRESHOLD` in `src/data/scoringRelease.ts`, review rounding in `src/utils/waistRatio.ts`, and update boundary examples. This check contributes no HPA points.
-6. Run `npm run lint`, `npm run build`, and `node --import tsx --test src/utils/*.test.ts src/data/*.test.ts`. Add independent examples transcribed from the new publication, especially immediately above/below minimums and altitude boundaries. Integrity tests check all 126 event scoresheets but cannot prove a transcription matches its source.
-7. Preview the complete Standards rows, calculator outputs, and goal recommendations in a PR before merging. Replacing a PDF link alone does not update grading. Changes to weights, event rules, exemptions or pass thresholds need corresponding engine changes and tests.
+## Steps
 
-The public app is fixed to USSF HPA (60/20/20). Legacy four-pillar helpers remain internal for compatibility tests; stored assessment-mode preferences are overridden when loading the public app.
+1. Copy `src/standards/current.json` to a new file, such as `new.json`, and edit it to match the new chart.
+2. Check it, then put it in place:
 
-## Cross-checking with another AI model
+   ```
+   npm run standards check new.json
+   npm run standards use new.json
+   ```
 
-The Standards tab has no external PDF dependency. Event scoresheets initially show all 126 full tables; filters only narrow the view. Altitude/walk and waist sections show the remaining reference tables. Rules & complete data includes a copyable JSON snapshot assembled from the actual grading tables and configuration, not a separately transcribed document.
+   `check` lists anything that looks wrong and where it is. `use` runs the same check, replaces `current.json`, and lists every change so you can compare it with the published chart.
+3. Run `npm test` and `npm run build`, then commit `src/standards/current.json`.
 
-Give an AI model that snapshot plus the new published standards and this repository. Ask it to compare every affected cohort/event row, altitude band, walk limit, pass threshold, and exemption rule; report differences before editing the data. Consult calculator.ts for procedural behavior and SCORING_UPDATES.md for file locations and test commands. The snapshot describes the installed implementation, not independent proof of its correctness.
+You can also edit `current.json` directly on GitHub. `npm run build` runs the check first, so a broken file stops the deployment and the live site stays as it was.
+
+The check finds typos, missing rows and values out of order. It cannot tell whether a believable number was copied wrongly, so read the list of changes against the chart.
+
+## What is in the file
+
+| Section | What it holds |
+| --- | --- |
+| `id`, `name`, `effectiveDate`, `sources` | Which chart this is. The date is shown at the top of the site. |
+| `passingScore`, `ratings` | The passing total and the name of each score range, highest first. |
+| `components` | Cardio, strength and core, and the points each is worth. They must add up to 100. |
+| `events` | Each event, the component it belongs to, its `unit` (`time`, `reps` or `shuttles`) and whether `lower` or `higher` is better. `passFail` events have a limit instead of points. |
+| `ageBrackets` | Age groups, youngest first. |
+| `altitudeGroups` | Altitude groups and the elevation in feet where each starts. |
+| `altitudeAdjustments` | Seconds taken off a time, by run time and altitude group, or shuttles added. |
+| `passLimits` | The slowest passing time for pass or fail events, by sex, age and altitude group. |
+| `waistRatio` | The waist-to-height ratio that fails, and the name of each range, highest first. A passing range other than the last is shown in yellow. |
+| `scores` | The scoresheets, by sex, age and event. |
+
+Each scoresheet row is `[result, points]`, best result first. The last row is the minimum to pass:
+
+```json
+"pushups": [[67,20],[66,19.8],[65,19.6]]
+"run20": [["13:25",60],["13:44",59],["14:03",58.5]]
+```
+
+Times are written `"minutes:seconds"`. A result earns the points of the best row it reaches.
+
+New events, age groups, ratings and point splits need no code changes, as long as every section that lists them is updated too. The check says which ones are missing.
+
+## When code does need to change
+
+Only when the rules themselves change, not the numbers. For example, a new way to combine scores, or a new kind of altitude adjustment. Those rules are in [`src/engine/assess.ts`](src/engine/assess.ts).
+
+Bases and their elevations are in [`src/data/bases.ts`](src/data/bases.ts). A base's altitude group is worked out from its elevation.
+
+The scoring tests use their own frozen copy of the February 4, 2026 chart, so they keep checking the math after the standards change. Leave `tests/chart-2026-02-04.json` as it is.

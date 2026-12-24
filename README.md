@@ -1,19 +1,21 @@
-# USSF - Human Performance Assessment (HPA) Calculator
-https://spaceforcehpa.pages.dev
+# Space Force HPA calculator
 
-<img width="981" height="1182" alt="image" src="https://github.com/user-attachments/assets/50cfce8c-9c84-4a5d-a677-a19efa4352c5" />
+Enter your run, push-ups and sit-ups. See your score, and exactly what earns the next point.
 
+**[Open the calculator](https://spaceforcehpa.pages.dev)**
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/light.png" />
+  <img alt="A score of 91.2, Fit to Fight, above an ASCII Earth centered on Peterson Space Force Base" src="docs/dark.png" />
+</picture>
 
-## Features
-- Lightweight
-- Copy Results
-- Installation selection and altitude adjustments
-- Individual event scores and performance breakdowns
-- Interactive, responsive dashboard
+- **Every event.** Run, HAMR, walk, push-ups, core and exemptions, plus the waist-to-height check.
+- **Your altitude.** Pick your base and the adjustment is applied for you.
+- **A plan.** Choose a target score and see what each event needs.
+- **A live sky.** Real day and night, orbits to scale, and something rare drifting past if you wait.
 
-## Open Source
-This project is open source and welcomes community contributions. You can fork the repository, update scoring tables as standards change, customize features, or submit pull requests with improvements and corrections.
+It runs in your browser. Your results are never sent anywhere.
 
-## Disclaimer
-This is an independently developed project and is not an official U.S. Space Force or Department of Defense website. Always verify results against current official standards.
+---
+
+Independent project, not an official Space Force or Department of Defense site. Check your results against the current official standards.
