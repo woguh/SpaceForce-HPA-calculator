@@ -24,7 +24,8 @@ export function GoalPlanner({ standards, entry, target, onTarget, onBack }: { st
           ? 'Your results meet this target and every event minimum.'
           : complete
             ? 'Do every “balanced” result, or improve a single event by the amount shown under “one event only”.'
-            : 'Reach every result below to hit the target. Enter your own results to see how far off you are.'}</p>
+            : 'Reach every result below to hit the target. Enter your own results to see how far off you are.'}
+          {plan.unmet.map(({ event, minimum }) => ` You also need to finish the ${event!.name} in ${formatResult(event!, minimum!.result)} or faster.`)}</p>
         <div class="scroll"><table class="plan">
           <thead><tr><th scope="col">Event</th><th scope="col">Now</th><th scope="col">Balanced</th>{complete && <th scope="col">One event only</th>}</tr></thead>
           <tbody>{plan.steps.map(({ score, balanced, alone }) => {

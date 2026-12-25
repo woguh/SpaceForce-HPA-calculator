@@ -2,6 +2,11 @@ import { formatTime, type ComponentSpec, type EventSpec, type Row, type Standard
 import { altitudeGroup, readResult, type Entry } from './entry';
 
 const tenth = (value: number) => Math.round(value * 10) / 10;
+/** The total out of 100. Works in whole tenths of a point, because 33.9 of 40 is 84.75 but comes out a hair under it in decimals. */
+const outOf100 = (earned: number, available: number) => Math.round((Math.round(earned * 10) * 100) / available) / 10;
+
+/** With a component exempt or walked, a pass has this one category and none of the rated ones (SPFMAN 36-2905, 3.8.1.3). */
+export const PARTIAL_RATING = 'Passing';
 
 export interface Step {
   /** Raw result needed at the test altitude. */
@@ -53,16 +58,18 @@ function adjust(standards: Standards, event: EventSpec, raw: number, group: stri
   return event.better === 'lower' ? raw - amount : raw + amount;
 }
 
-/** The least demanding raw result that reaches a chart row at this altitude. */
-export function rawFor(standards: Standards, event: EventSpec, target: number, group: string): number {
+/** The least demanding raw result that reaches a chart row at this altitude, and beats `entered` when that is given. */
+export function rawFor(standards: Standards, event: EventSpec, target: number, group: string, entered: number | null = null): number {
   if (event.better === 'higher') {
     // The altitude bonus only applies once something has been completed.
     const bonus = target > 0 ? standards.adjustment(event.id, target, group) : 0;
     return bonus ? Math.max(1, target - bonus) : target;
   }
   // The allowance grows with the raw time, so step up until the adjusted time is too slow.
+  // It grows in jumps, so a slightly slower time can reach a row that a faster one misses. Nobody should be told to slow down.
+  const slowest = Math.min(target + 180, entered === null ? Infinity : entered - 1);
   let raw = target;
-  for (let seconds = target; seconds <= target + 180; seconds++) if (adjust(standards, event, seconds, group) <= target) raw = seconds;
+  for (let seconds = target; seconds <= slowest; seconds++) if (adjust(standards, event, seconds, group) <= target) raw = seconds;
   return raw;
 }
 
@@ -83,14 +90,14 @@ function scoreComponent({ standards, entry, group }: Context, component: Compone
   }
 
   const rows = standards.rows(entry.sex, entry.age, event.id);
-  const toStep = ([target, points]: Row): Step => ({ result: rawFor(standards, event, target, group), points });
+  const toStep = ([target, points]: Row, from: number | null = null): Step => ({ result: rawFor(standards, event, target, group, from), points });
   const scored = entered === null ? null : adjust(standards, event, entered, group);
   const points = scored === null ? 0 : rows.find(([target]) => meets(event, scored, target))?.[1] ?? 0;
   const better = rows.findLast(row => row[1] > points);
   return {
     component, event, available: component.points, entered, scored, points,
     adjustment: entered === null ? 0 : standards.adjustment(event.id, entered, group),
-    metMinimum: points > 0, minimum: toStep(rows.at(-1)!), maximum: toStep(rows[0]), next: better ? toStep(better) : null,
+    metMinimum: points > 0, minimum: toStep(rows.at(-1)!), maximum: toStep(rows[0]), next: better ? toStep(better, entered) : null,
   };
 }
 
@@ -101,14 +108,14 @@ export function assess(standards: Standards, entry: Entry): Assessment {
   const earned = tenth(components.reduce((sum, item) => sum + item.points, 0));
   const complete = components.every(item => !item.event || item.entered !== null);
   const started = components.some(({ event }) => event && (entry.results[event.id].main !== null || entry.results[event.id].seconds !== null));
-  const score = available > 0 ? tenth((earned / available) * 100) : null;
+  const score = available > 0 ? outOf100(earned, available) : null;
   const belowMinimum = components.filter(item => item.event && item.entered !== null && !item.metMinimum);
   const passed = complete && !belowMinimum.length && (score === null || score >= standards.passingScore);
   return {
     components, score, passed, belowMinimum,
     stage: complete ? 'complete' : started ? 'partial' : 'start',
     // A failed minimum fails the assessment whatever the total, so it takes the lowest rating.
-    rating: (passed && score !== null ? standards.ratings.find(rating => score >= rating.from) : standards.ratings.at(-1))!.name,
+    rating: !passed ? standards.ratings.at(-1)!.name : components.some(item => !item.available) ? PARTIAL_RATING : standards.ratings.find(rating => score! >= rating.from)!.name,
   };
 }
 
@@ -123,6 +130,8 @@ export interface GoalStep {
 export interface GoalPlan {
   reached: boolean;
   steps: GoalStep[];
+  /** Pass/fail events still to be passed. They earn no points, but the target does not count without them. */
+  unmet: ComponentScore[];
 }
 
 export function planGoal(standards: Standards, entry: Entry, target: number): GoalPlan {
@@ -131,7 +140,7 @@ export function planGoal(standards: Standards, entry: Entry, target: number): Go
   const steps = current.components.filter(item => item.available > 0).map((item): GoalStep => {
     const event = item.event!;
     const rows = standards.rows(entry.sex, entry.age, event.id);
-    const toStep = ([result, points]: Row): Step => ({ result: rawFor(standards, event, result, group), points });
+    const toStep = ([result, points]: Row): Step => ({ result: rawFor(standards, event, result, group, points > item.points ? item.entered : null), points });
     const wanted = Math.max(item.points, tenth((item.available * target) / 100));
     const balanced = toStep(rows.findLast(([, points]) => points >= wanted) ?? rows[0]);
 
@@ -141,7 +150,7 @@ export function planGoal(standards: Standards, entry: Entry, target: number): Go
       else {
         const others = tenth(current.components.reduce((sum, other) => sum + (other === item ? 0 : other.points), 0));
         const available = current.components.reduce((sum, other) => sum + other.available, 0);
-        const row = rows.findLast(([, points]) => points >= item.points && tenth((tenth(others + points) / available) * 100) >= target);
+        const row = rows.findLast(([, points]) => points >= item.points && outOf100(others + points, available) >= target);
         alone = row ? toStep(row) : 'not-enough';
       }
     }
@@ -149,6 +158,7 @@ export function planGoal(standards: Standards, entry: Entry, target: number): Go
   });
   return {
     steps,
+    unmet: current.components.filter(item => item.event?.passFail && !item.metMinimum),
     reached: current.stage === 'complete' && current.score !== null && !current.belowMinimum.length && current.score >= target,
   };
 }

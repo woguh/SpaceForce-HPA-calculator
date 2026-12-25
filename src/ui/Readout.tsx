@@ -57,7 +57,7 @@ export function describe(standards: Standards, result: Assessment): Status {
   const names = (list: string[]) => list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
   if (result.stage === 'start') return { tone: 'idle', title: 'Enter your results', detail: `100 is the most you can score. ${standards.passingScore} passes.` };
   const [low] = result.belowMinimum;
-  const below = low && low.minimum && `${low.component.name} misses its minimum by ${formatDifference(low.event!, low.entered!, low.minimum.result)}.`;
+  const below = low && low.next && `${low.component.name} misses its minimum by ${formatDifference(low.event!, low.entered!, low.next.result)}.`;
   if (result.stage === 'partial') {
     const left = result.components.filter(item => item.event && item.entered === null).map(item => item.component.name.toLowerCase());
     return { tone: low ? 'fail' : 'idle', title: result.score === null ? 'Enter your results' : 'Points so far', detail: below || `Still needs ${names(left)}.` };
@@ -66,7 +66,7 @@ export function describe(standards: Standards, result: Assessment): Status {
   if (result.score === null) return { tone: 'pass', title: 'Pass', detail: 'No point-scored events, so there is no total.' };
   if (!result.passed) return { tone: 'fail', title: result.rating, detail: `Does not pass. ${(standards.passingScore - result.score).toFixed(1)} more points needed.` };
   const partial = result.components.some(item => !item.available);
-  return { tone: 'pass', title: result.rating, detail: partial ? 'Pass, scored on the remaining events.' : 'Pass. Every event minimum is met.' };
+  return { tone: 'pass', title: result.rating, detail: partial ? 'Scored on the remaining events.' : 'Pass. Every event minimum is met.' };
 }
 
 export function Readout({ standards, result, status }: { standards: Standards; result: Assessment; status: Status }) {

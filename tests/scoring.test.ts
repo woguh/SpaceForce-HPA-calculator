@@ -4,7 +4,7 @@ import { assess, formatGap, hamrLevel, planGoal, resultSummary } from '../src/en
 import { BLANK, fitEntry, fromLegacy, readResult, savedProfile, typedFrom } from '../src/engine/entry';
 import { waistRatio } from '../src/engine/waist';
 import { SEXES } from '../src/standards/standards';
-import { CHART, entryFor, part, score } from './helpers';
+import { CHART, entryFor, part, score, type Setup } from './helpers';
 
 const TOP = { run20: '13:25', pushups: 67, situps: 58 };
 
@@ -73,6 +73,22 @@ test('exempt components scale the total to what remains', () => {
   assert.equal(all.passed, true);
 });
 
+test('a pass with an exempt component or the walk is Passing, whatever the total', () => {
+  const rating = (setup: Setup) => { const result = score(setup); return [result.score, result.passed, result.rating]; };
+  assert.deepEqual(rating({ exempt: ['cardio'], did: { pushups: 67, situps: 58 } }), [100, true, 'Passing']);
+  assert.deepEqual(rating({ exempt: ['core'], did: { run20: '19:45', pushups: 67 } }), [68.8, false, 'Health Concern']);
+  assert.deepEqual(rating({ did: { walk: '16:16', pushups: 67, situps: 58 } }), [100, true, 'Passing']);
+  assert.deepEqual(rating({ did: { walk: '16:17', pushups: 67, situps: 58 } }), [100, false, 'Health Concern']);
+  assert.deepEqual(rating({ did: { run20: '17:13', pushups: 53, situps: 49 } }), [87.9, true, 'Health Maintenance'], 'a full assessment keeps its rating');
+});
+
+test('scaled totals round halves up', () => {
+  const total = (pushups: number, core: Record<string, string | number>) => score({ exempt: ['cardio'], did: { pushups, ...core } }).score;
+  assert.equal(total(50, { crunches: 41 }), 84.8, '33.9 of 40 is 84.75');
+  assert.equal(total(49, { plank: '2:55' }), 83.3, '33.3 of 40 is 83.25');
+  assert.equal(total(53, { situps: 46 }), 81, '32.4 of 40 is 81 exactly');
+});
+
 test('blank, zero and half-typed results are told apart', () => {
   const event = (id: string) => CHART.events.find(item => item.id === id)!;
   assert.equal(readResult(event('pushups'), BLANK), null);
@@ -99,6 +115,21 @@ test('every minimum, maximum and next step scores exactly what it promises', () 
   }
 });
 
+test('nobody is told to slow down where the altitude table jumps', () => {
+  // At group 4 a 23:15 run scores as 22:29 and misses, while 23:16 scores as 22:27 and passes.
+  const setup = { age: '45-49', altitude: 'group4', did: { run20: '23:15' } };
+  assert.equal(part(score(setup), 'cardio').next!.result, 23 * 60 + 13);
+  for (const sex of SEXES) for (const { id: age } of CHART.ageBrackets) for (const { id: altitude } of CHART.altitudeGroups) for (let raw = 780; raw <= 1800; raw++) {
+    const entry = entryFor({ sex, age, altitude, did: { run20: 780 } });
+    entry.results.run20 = typedFrom(CHART.events[0], raw);
+    const { next } = part(assess(CHART, entry), 'cardio');
+    if (!next) continue;
+    assert.ok(next.result < raw, `${sex} ${age} ${altitude} ${raw}`);
+    entry.results.run20 = typedFrom(CHART.events[0], next.result);
+    assert.equal(part(assess(CHART, entry), 'cardio').points, next.points);
+  }
+});
+
 test('goal plans reach the target when followed', () => {
   const setup = { altitude: 'group3', did: { run20: '17:10', pushups: 45, situps: 47 } };
   for (const target of [80, 85, 90, 95, 100]) {
@@ -116,6 +147,13 @@ test('goal plans reach the target when followed', () => {
   }
 });
 
+test('goal plans name a pass or fail event that still has to be passed', () => {
+  const unmet = (walk: string) => planGoal(CHART, entryFor({ did: { walk, pushups: 67, situps: 58 } }), 90).unmet.map(item => item.event!.id);
+  assert.deepEqual(unmet('18:00'), ['walk']);
+  assert.deepEqual(unmet('16:00'), []);
+  assert.deepEqual(planGoal(CHART, entryFor({ did: TOP }), 90).unmet, []);
+});
+
 test('one event cannot make up for another below its minimum', () => {
   const plan = planGoal(CHART, entryFor({ did: { ...TOP, pushups: 29 } }), 75);
   assert.equal(plan.reached, false);
@@ -124,12 +162,17 @@ test('one event cannot make up for another below its minimum', () => {
   assert.deepEqual(planGoal(CHART, entryFor({}), 90).steps.map(step => step.alone), [null, null, null], 'plans without results');
 });
 
-test('waist to height is rated after rounding to two decimals', () => {
+test('waist to height is cut to two decimals, never rounded', () => {
   const check = (feet: string, inches: string, waist: string) => waistRatio({ feet, inches, waist }, CHART.waistRatio);
   assert.deepEqual(check('5', '10', '38.1'), { status: 'caution', ratio: 0.54, rating: 'Health Maintenance' });
-  assert.deepEqual(check('', '70', '38.2'), { status: 'fail', ratio: 0.55, rating: 'Health Concern' });
+  assert.deepEqual(check('6', '', '39.5'), { status: 'caution', ratio: 0.54, rating: 'Health Maintenance' }, 'the example in the manual: 0.5486 is 0.54');
+  assert.deepEqual(check('', '70', '38.5'), { status: 'fail', ratio: 0.55, rating: 'Health Concern' });
+  // Ratios that are exactly two decimals must not slip to the one below.
+  for (let height = 48; height <= 84; height++) for (let tenths = 200; tenths <= 600; tenths++) {
+    assert.equal(check('', String(height), String(tenths / 10)).ratio, Math.floor((tenths * 10) / height) / 100, `${tenths / 10} over ${height}`);
+  }
   assert.deepEqual(check('6', '', '36'), { status: 'caution', ratio: 0.5, rating: 'Health Maintenance' });
-  assert.deepEqual(check('6', '', '35.2'), { status: 'pass', ratio: 0.49, rating: 'Fit to Fight' });
+  assert.deepEqual(check('6', '', '35.9'), { status: 'pass', ratio: 0.49, rating: 'Fit to Fight' });
   assert.equal(check('5', '10', '').status, 'blank');
   for (const waist of ['abc', '-3', '0']) assert.equal(check('5', '10', waist).status, 'invalid', waist);
   assert.equal(check('0', '0', '30').status, 'invalid');

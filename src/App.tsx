@@ -16,6 +16,8 @@ import type { StandardsView as StandardsViewType } from './ui/StandardsView';
 
 const TABS = [['calculator', 'Calculator'], ['goal', 'Goal planner'], ['standards', 'Standards']] as const;
 type Tab = (typeof TABS)[number][0];
+/** With reduced motion the sky never moves, so there is nothing to pause. */
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function App() {
   const [entry, setEntry] = useState<Entry>(() => fitEntry(standards, loadProfile()));
@@ -64,7 +66,7 @@ export function App() {
         <nav aria-label="Views">{TABS.map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>{label}</button>)}</nav>
         <div class="tools">
           <button type="button" class="link" onClick={() => chooseTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
-          <button type="button" class="link" aria-label={paused ? 'Resume the sky animation' : 'Pause the sky animation'} onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
+          {!STILL && <button type="button" class="link" aria-label={paused ? 'Resume the sky animation' : 'Pause the sky animation'} onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>}
           <a class="link" href="https://github.com/woguh/SpaceForce-HPA-calculator" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub"><GitHubIcon /></a>
         </div>
       </div>
@@ -126,10 +128,9 @@ function SkyCanvas({ entry, theme, paused, flight, score }: { entry: Entry; them
     let made: Sky | null = null;
     let observer: ResizeObserver | null = null;
     let gone = false;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     Promise.all([import('./sky/sky'), document.fonts.ready]).then(([{ createSky }]) => {
       if (gone) return;
-      made = createSky(canvas.current!, still);
+      made = createSky(canvas.current!, STILL);
       let waiting = 0;
       observer = new ResizeObserver(() => { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(() => made?.layout()); });
       observer.observe(canvas.current!);

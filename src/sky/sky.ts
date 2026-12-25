@@ -320,6 +320,9 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     timer = window.setTimeout(() => { request = requestAnimationFrame(step); }, FRAME - 8);
   }
 
+  // A paused or motionless sky still has to keep its daylight and countdown right.
+  const refresh = window.setInterval(() => { if (!running && !document.hidden) draw(); }, 30_000);
+
   return {
     setBase({ lat: nextLat, lon: nextLon, label: name }) {
       baseLat = nextLat;
@@ -353,6 +356,6 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     },
     recolor() { if (columns) { paintAtlas(); drawnLat = NaN; draw(); } },
     layout,
-    destroy() { running = false; clearTimeout(timer); cancelAnimationFrame(request); },
+    destroy() { running = false; clearInterval(refresh); clearTimeout(timer); cancelAnimationFrame(request); },
   };
 }

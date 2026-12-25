@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { formatResult } from '../engine/assess';
+import { formatResult, PARTIAL_RATING } from '../engine/assess';
 import type { Entry } from '../engine/entry';
 import { altitudeLabel, formatDate, SEXES, type Sex, type Standards } from '../standards/standards';
 import { waistBands } from './Calculator';
@@ -49,7 +49,8 @@ function Rules({ standards }: { standards: Standards }) {
       <li>A result between two rows earns the lower row’s points.</li>
       <li>Exempt components are left out, and the total is scaled to the points that remain.</li>
       <li>The walk is a medical alternative. It is pass or fail and earns no points.</li>
-      <li>Waist to height is a separate check. {waistBands(standards.waistRatio)}</li>
+      <li>With an exempt component or the walk, a passing total is rated {PARTIAL_RATING}, not {standards.ratings.filter(rating => rating.from >= standards.passingScore).map(rating => rating.name).join(' or ')}.</li>
+      <li>Waist to height is a separate check. The ratio is cut to two decimals, not rounded. {waistBands(standards.waistRatio)}</li>
     </ul>
     <h3>Sources</h3>
     <ul>{standards.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.name}</a></li>)}</ul>

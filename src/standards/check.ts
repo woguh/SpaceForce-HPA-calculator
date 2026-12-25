@@ -44,6 +44,8 @@ export function checkStandards(input: unknown): string[] {
     if (typeof group.name !== 'string' || !inRange(group.fromFeet, 0, 30000) || (i === 0 ? group.fromFeet !== 0 : group.fromFeet <= file.altitudeGroups[i - 1].fromFeet)) say(`Altitude group "${group.id}" needs a name and a "fromFeet" above the group before it. The first group starts at 0.`);
   });
 
+  for (const [id, rule] of Object.entries(file.altitudeAdjustments)) if (!isObject(rule)) say(`${id} altitude: use "subtractSeconds" for a run time or "addCount" for a count.`);
+
   const components = new Map<string, any>(file.components.map((component: any) => [component.id, component]));
   for (const component of file.components) {
     if (typeof component.name !== 'string' || !inRange(component.points, 1, 100)) say(`Component "${component.id}" needs a name and points between 1 and 100.`);
@@ -78,6 +80,7 @@ export function checkStandards(input: unknown): string[] {
         if (!Array.isArray(row) || row.length !== 2 || !readable(row[0])) { say(`${line}: the result should be ${expected}.`); return; }
         if (!inRange(row[1], 0.1, component.points)) say(`${line}: points should be between 0.1 and ${component.points}, not ${row[1]}.`);
         if (i === 0) { if (row[1] !== component.points) say(`${line}: the best row should earn the full ${component.points} points, not ${row[1]}.`); return; }
+        if (!Array.isArray(rows[i - 1])) return;
         const [previous, previousPoints] = rows[i - 1];
         const gap = toNumber(row[0]) - toNumber(previous);
         if (event.better === 'lower' ? gap <= 0 : gap >= 0) say(`${line}: ${row[0]} is out of order after ${previous}. List the best result first.`);
@@ -86,14 +89,15 @@ export function checkStandards(input: unknown): string[] {
     }
 
     const rule = file.altitudeAdjustments[event.id];
-    if (!rule) continue;
+    if (!isObject(rule)) continue;
     if (event.passFail) say(`${event.id}: a pass/fail event uses altitude limits in "passLimits", not an adjustment.`);
     else if (isObject(rule.addCount) && event.better === 'higher') {
       for (const group of groups) if (!Number.isInteger(rule.addCount[group]) || rule.addCount[group] < 0) say(`${event.id} altitude: group "${group}" should add a whole number.`);
     } else if (Array.isArray(rule.subtractSeconds) && rule.subtractSeconds.length && event.unit === 'time' && event.better === 'lower') {
       rule.subtractSeconds.forEach((band: any, i: number) => {
+        if (!isObject(band)) { say(`${event.id} altitude, row ${i + 1}: should list "upTo" and the seconds for each altitude group.`); return; }
         const last = i === rule.subtractSeconds.length - 1;
-        if (last ? band.upTo !== null : !(toNumber(band.upTo) > (i ? toNumber(rule.subtractSeconds[i - 1].upTo) : 0))) say(`${event.id} altitude, row ${i + 1}: "upTo" should be a time later than the row above, and null on the last row.`);
+        if (last ? band.upTo !== null : !(toNumber(band.upTo) > (i ? toNumber(rule.subtractSeconds[i - 1]?.upTo) : 0))) say(`${event.id} altitude, row ${i + 1}: "upTo" should be a time later than the row above, and null on the last row.`);
         for (const group of groups) if (!Number.isInteger(band[group]) || band[group] < 0) say(`${event.id} altitude, row ${i + 1}: group "${group}" should be a whole number of seconds.`);
       });
     } else say(`${event.id} altitude: use "subtractSeconds" for a run time or "addCount" for a count.`);
@@ -107,7 +111,7 @@ export function compareStandards(before: StandardsFile, after: StandardsFile): s
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const label = (rows: FileRow[]) => `best ${rows[0][0]}, minimum ${rows.at(-1)![0]}`;
   const labels: [keyof StandardsFile, string][] = [
-    ['effectiveDate', 'Effective date'], ['passingScore', 'Passing score'], ['ratings', 'Ratings'], ['components', 'Component points'], ['events', 'Events'],
+    ['id', 'Chart id'], ['name', 'Name'], ['sources', 'Sources'], ['effectiveDate', 'Effective date'], ['passingScore', 'Passing score'], ['ratings', 'Ratings'], ['components', 'Component points'], ['events', 'Events'],
     ['ageBrackets', 'Age brackets'], ['altitudeGroups', 'Altitude groups'], ['altitudeAdjustments', 'Altitude adjustments'], ['passLimits', 'Pass/fail limits'], ['waistRatio', 'Waist ratio'],
   ];
   for (const [key, name] of labels) {
