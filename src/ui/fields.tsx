@@ -41,7 +41,7 @@ export function NumberField({ label, name, value, max, onChange, onTime }: Numbe
   return <div class="number">
     <label>
       <input
-        type="text" inputMode="numeric" autoComplete="off" value={value ?? ''}
+        type="text" inputMode="numeric" autoComplete="off" placeholder={onTime ? '00' : '0'} value={value ?? ''}
         aria-label={name} aria-invalid={tooHigh} aria-describedby={tooHigh ? id : undefined}
         onInput={event => {
           const box = event.currentTarget;
@@ -92,7 +92,7 @@ export function Slider({ label, value, rest, low, high, step = 1, spoken, worst,
   const shown = Math.min(high, Math.max(low, value ?? rest));
   const flipped = Boolean(worst && best && best.value < worst.value);
   const track = worst && best
-    ? { '--from': place(Math.min(worst.value, best.value)), '--to': place(Math.max(worst.value, best.value)) }
+    ? { '--at': place(shown), '--from': place(Math.min(worst.value, best.value)), '--to': place(Math.max(worst.value, best.value)) }
     : { '--from': '0%', '--to': place(shown) };
   return <div class={`slider${worst ? ' zones' : ''}${flipped ? ' flipped' : ''}`} style={track}>
     <input
@@ -101,7 +101,8 @@ export function Slider({ label, value, rest, low, high, step = 1, spoken, worst,
       onPointerUp={event => { if (value === null) onChange(Number(event.currentTarget.value)); }}
     />
     {worst && best && <div class="marks" aria-hidden="true">
-      {[worst, best].map(mark => <span key={mark.text} style={{ left: place(mark.value) }}>{mark.text}</span>)}
+      {/* Centred on its point, but never past either end of the track. */}
+      {[worst, best].map(mark => <span key={mark.text} style={{ left: `clamp(${mark.text.length / 2}ch, ${place(mark.value)}, 100% - ${mark.text.length / 2}ch)` }}>{mark.text}</span>)}
     </div>}
   </div>;
 }

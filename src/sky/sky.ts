@@ -1,7 +1,7 @@
 import { CITIES } from './cities';
 import { createEvents, type Grid, type Put } from './events';
 import { LAND_COLUMNS, LAND_ROWS, unpackLand } from './land';
-import { locate, ORBITS, sunDirection, type Vector } from './orbits';
+import { locate, nextSun, ORBITS, sunDirection, type Vector } from './orbits';
 
 /**
  * The ASCII sky. A grid of character cells on one canvas: each frame is composed in a
@@ -24,21 +24,42 @@ const FRAME = 1000 / 12;
 /** Satellites run at 60 times real speed. */
 const SPEED = 60;
 const RAD = Math.PI / 180;
-const TINTS = ['star', 'dim', 'sea', 'land', 'night', 'air', 'craft', 'you', 'orbit', 'fall', 'city'] as const;
+/** Degrees the globe turns before it is redrawn: about half a character cell. */
+const TURN = 0.4;
+const TINTS = ['star', 'dim', 'glint', 'shine', 'sea', 'deep', 'lit', 'land', 'dusk', 'night', 'air', 'rim', 'craft', 'you', 'orbit', 'fall', 'city'] as const;
 const TINT = Object.fromEntries(TINTS.map((name, i) => [name, i << 7])) as Record<(typeof TINTS)[number], number>;
 const cell = (glyph: string, tint: number) => glyph.charCodeAt(0) | tint;
+const LIT = cell('#', TINT.lit), DAY = cell('#', TINT.land), DUSK = cell('#', TINT.dusk), NIGHT = cell(':', TINT.night), NIGHT_PAPER = cell('#', TINT.night);
+const GLINT = cell('*', TINT.glint), SHINE = cell(':', TINT.shine), OPEN = cell(':', TINT.sea), DEEP = cell(':', TINT.deep);
+/** What the ground map holds, besides 0 for sea. */
+const LAND = 1, CITY = 2, ICE = 3;
+/** Ordered dither, so tones blend into each other instead of ending in a hard edge. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(step => (step - 7.5) / 16);
+/** Map row for a height above the equator, looked up because an arcsine per cell is slow. */
+const STEPS = 4096;
+const ROW_AT = Uint8Array.from({ length: 2 * STEPS + 1 }, (_, i) => Math.min(LAND_ROWS - 1, ((0.5 - Math.asin(i / STEPS - 1) / Math.PI) * LAND_ROWS) | 0));
+
+/** Land and sea, with city lights and the ice sheets. */
+function chart(): Uint8Array {
+  const ground = unpackLand();
+  for (let i = 0; i < CITIES.length; i += 2) {
+    const at = Math.floor(((90 - CITIES[i]) * LAND_ROWS) / 180) * LAND_COLUMNS + Math.floor(((CITIES[i + 1] + 180) * LAND_COLUMNS) / 360);
+    if (ground[at]) ground[at] = CITY;
+  }
+  for (let i = 0; i < ground.length; i++) {
+    const row = Math.floor(i / LAND_COLUMNS), latitude = 90 - (row * 180) / LAND_ROWS, longitude = ((i % LAND_COLUMNS) * 360) / LAND_COLUMNS - 180;
+    if (ground[i] === LAND && (latitude < -62 || (latitude > 60 && longitude > -56 && longitude < -25))) ground[i] = ICE;
+  }
+  return ground;
+}
 
 export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
   const pen = canvas.getContext('2d')!;
   const atlas = document.createElement('canvas');
-  const land = unpackLand();
-  for (let i = 0; i < CITIES.length; i += 2) {
-    const at = Math.floor(((90 - CITIES[i]) * LAND_ROWS) / 180) * LAND_COLUMNS + Math.floor(((CITIES[i + 1] + 180) * LAND_COLUMNS) / 360);
-    if (land[at]) land[at] = 2;
-  }
+  const land = chart();
   const spot: Vector = [0, 0, 0];
 
-  let cellWidth = 7, cellHeight = 13, ratio = 1;
+  let cellWidth = 7, cellHeight = 12, ratio = 1;
   let columns = 0, rows = 0;
   let centreX = 0, centreY = 0, radius = 1;
   let backdrop = new Uint16Array(0), frame = new Uint16Array(0), shown = new Uint16Array(0);
@@ -46,7 +67,9 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
   let clear = new Uint8Array(0);
   let earth = new Uint8Array(0);
   /** Cells on the Earth's disc, with the direction each one faces. */
-  let disc: { at: Int32Array; x: Float32Array; y: Float32Array; z: Float32Array } = { at: new Int32Array(0), x: new Float32Array(0), y: new Float32Array(0), z: new Float32Array(0) };
+  let disc = { at: new Int32Array(0), x: new Float32Array(0), y: new Float32Array(0), z: new Float32Array(0), dither: new Float32Array(0), odd: new Uint8Array(0) };
+  /** Cells in the air around the disc, with the direction of each and whether it is the inner or outer ring. */
+  let limb: { at: number; x: number; y: number; outer: boolean; dither: number }[] = [];
   let twinkles: number[] = [];
 
   const events = createEvents();
@@ -63,12 +86,12 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     }
   };
 
-  let label = '';
+  let label = '', caption = '', captionAt = 0, baseLat = 0, baseLon = 0;
   let base: Vector = [1, 0, 0], heading: Vector = [0, 1, 0];
   let targetLat = 0, targetLon = 0, lat = NaN, lon = 0;
   let drawnLat = NaN, drawnLon = NaN;
   let sun = sunDirection(new Date()), sunAt = 0;
-  /** On a pale page ink is shadow, so daylight is drawn light and night heavy. */
+  /** On a pale page ink is shadow, so night is drawn heavy instead of faint. */
   let paper = false;
   let forward: Vector = [1, 0, 0], right: Vector = [0, 1, 0], up: Vector = [0, 0, 1];
 
@@ -127,22 +150,25 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     grid.rows = seenRows;
     const style = getComputedStyle(canvas);
     const size = (name: string) => Number.parseFloat(style.getPropertyValue(name)) / 100;
-    centreX = size('--earth-x') * width;
+    // Placed within the open sky, so the Earth sits under the score at any window size.
+    const open = beside ? sheet.left - origin.left : width;
+    centreX = size('--earth-x') * open;
     centreY = size('--earth-y') * tall;
-    radius = size('--earth-size') * Math.min(tall, width * 1.4);
+    radius = size('--earth-size') * Math.min(tall, open * 1.04);
 
-    const at: number[] = [], xs: number[] = [], ys: number[] = [], zs: number[] = [];
+    const at: number[] = [], xs: number[] = [], ys: number[] = [], zs: number[] = [], dithers: number[] = [], odds: number[] = [];
+    limb = [];
     twinkles = [];
     for (let row = 0, i = 0; row < rows; row++) for (let column = 0; column < columns; column++, i++) {
       if (clear[i]) continue;
       const x = ((column + 0.5) * cellWidth - centreX) / radius;
       const y = (centreY - (row + 0.5) * cellHeight) / radius;
       const reach = x * x + y * y;
-      if (reach <= 1) { earth[i] = 1; at.push(i); xs.push(x); ys.push(y); zs.push(Math.sqrt(1 - reach)); continue; }
-      const height = Math.sqrt(reach) - 1;
-      // Airglow: the thin shell of light around the limb.
-      if (height < 0.022) { backdrop[i] = cell(':', TINT.air); continue; }
-      if (height < 0.05) { backdrop[i] = cell('.', TINT.air); continue; }
+      const dither = BAYER[(row & 3) * 4 + (column & 3)];
+      if (reach <= 1) { earth[i] = 1; at.push(i); xs.push(x); ys.push(y); zs.push(Math.sqrt(1 - reach)); dithers.push(dither); odds.push((column + row) & 1); continue; }
+      // Two rings of air, each one cell thick whichever way the edge runs, so the outline never breaks.
+      const far = Math.sqrt(reach), layer = ((far - 1) * radius) / ((Math.abs(x) * cellWidth + Math.abs(y) * cellHeight) / far);
+      if (layer < 2) { limb.push({ at: i, x: x / far, y: y / far, outer: layer >= 1, dither }); continue; }
       const seed = Math.imul(column * 374761393 + row * 668265263, 1274126177) >>> 0;
       if (seed % 97 === 0) {
         const bright = (seed >>> 8) % 12;
@@ -150,7 +176,7 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
         if (bright < 3) twinkles.push(i);
       }
     }
-    disc = { at: Int32Array.from(at), x: Float32Array.from(xs), y: Float32Array.from(ys), z: Float32Array.from(zs) };
+    disc = { at: Int32Array.from(at), x: Float32Array.from(xs), y: Float32Array.from(ys), z: Float32Array.from(zs), dither: Float32Array.from(dithers), odd: Uint8Array.from(odds) };
     drawnLat = NaN;
     if (resized) {
       shown = new Uint16Array(columns * rows);
@@ -171,25 +197,35 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
   function drawEarth() {
     sunAt = Date.now();
     sun = sunDirection(new Date(sunAt));
-    const { at, x, y, z } = disc;
+    const { at, x, y, z, dither, odd } = disc;
+    const [rx, ry] = right, [ux, uy, uz] = up, [fx, fy, fz] = forward, [sx, sy, sz] = sun;
+    // The sea mirrors the sun where the surface faces halfway between it and the viewer.
+    const half = Math.hypot(sx + fx, sy + fy, sz + fz) || 1;
+    const hx = (sx + fx) / half, hy = (sy + fy) / half, hz = (sz + fz) / half;
     for (let n = 0; n < at.length; n++) {
-      const px = x[n] * right[0] + y[n] * up[0] + z[n] * forward[0];
-      const py = x[n] * right[1] + y[n] * up[1] + z[n] * forward[1];
-      const pz = y[n] * up[2] + z[n] * forward[2];
-      const latitude = Math.asin(Math.max(-1, Math.min(1, pz))) / RAD;
-      const longitude = Math.atan2(py, px) / RAD;
-      const column = Math.min(LAND_COLUMNS - 1, ((longitude + 180) * LAND_COLUMNS / 360) | 0);
-      const row = Math.min(LAND_ROWS - 1, ((90 - latitude) * LAND_ROWS / 180) | 0);
-      const light = px * sun[0] + py * sun[1] + pz * sun[2];
-      const ground = land[row * LAND_COLUMNS + column];
-      const checker = (at[n] + ((at[n] / columns) | 0)) % 2;
+      const px = x[n] * rx + y[n] * ux + z[n] * fx;
+      const py = x[n] * ry + y[n] * uy + z[n] * fy;
+      const pz = y[n] * uz + z[n] * fz;
+      const column = Math.min(LAND_COLUMNS - 1, ((Math.atan2(py, px) / Math.PI + 1) * (LAND_COLUMNS / 2)) | 0);
+      const ground = land[ROW_AT[((pz + 1) * STEPS) | 0] * LAND_COLUMNS + column];
+      const light = px * sx + py * sy + pz * sz;
+      const shade = light + dither[n] * 0.14;
+      // One character for land and one for sea. The light shows in the tone alone.
       let value = 0;
-      if (ground === 2 && light < -0.02) value = cell('*', TINT.city);
-      else if (ground && paper) value = light > 0.08 ? cell('#', TINT.land) : cell('@', TINT.night);
-      else if (ground) value = light > 0.6 ? cell('@', TINT.land) : light > 0.3 ? cell('#', TINT.land) : light > 0.08 ? cell('*', TINT.land) : light > -0.08 ? cell('+', TINT.night) : cell(':', TINT.night);
-      else if (paper) value = checker ? cell(light < 0.08 ? '~' : '.', TINT.sea) : 0;
-      else if (light > 0 && checker) value = cell(light > 0.35 ? '~' : '.', TINT.sea);
+      if (ground === CITY && light < -0.02) value = cell('*', TINT.city);
+      else if (ground) {
+        const tone = ground === ICE ? shade + 0.3 : shade;
+        value = tone > 0.55 ? LIT : tone > 0.3 ? DAY : tone > 0.04 ? DUSK : paper ? NIGHT_PAPER : NIGHT;
+      } else if (odd[n]) {
+        if (light > 0 && px * hx + py * hy + pz * hz + dither[n] * 0.02 > 0.982) value = GLINT;
+        else value = shade > 0.5 ? SHINE : shade > 0.2 ? OPEN : shade > -0.05 || paper ? DEEP : 0;
+      }
       backdrop[at[n]] = value;
+    }
+    // The air is lit by the same sun: blue by day, gold where day meets night, and a thin outline after dark.
+    for (const { at: spot, x: lx, y: ly, outer, dither: noise } of limb) {
+      const light = (lx * rx + ly * ux) * sx + (lx * ry + ly * uy) * sy + ly * uz * sz + noise * 0.1;
+      backdrop[spot] = outer ? (light > 0.2 ? cell('.', TINT.air) : 0) : cell(':', light > 0.1 ? TINT.air : light > -0.08 ? TINT.city : TINT.rim);
     }
     drawnLat = lat;
     drawnLon = lon;
@@ -222,9 +258,15 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     return out;
   }
 
+  function fits(at: number, offset: number, length: number) {
+    const column = at % columns, row = Math.floor(at / columns);
+    for (let i = 0; i < length; i++) if (!grid.seen(column + offset + i, row)) return false;
+    return true;
+  }
+
   function draw() {
     if (!columns) return;
-    if (Number.isNaN(drawnLat) || Date.now() - sunAt > 60_000 || Math.abs(lat - drawnLat) + Math.abs(lon - drawnLon) > 0.25) drawEarth();
+    if (Number.isNaN(drawnLat) || Date.now() - sunAt > 60_000 || Math.abs(lat - drawnLat) + Math.abs(lon - drawnLon) > TURN) drawEarth();
     frame.set(backdrop);
     if (!still) for (const at of twinkles) if (((clock * 1.3 + at * 0.37) | 0) % 7 === 0) frame[at] = cell('.', TINT.dim);
 
@@ -246,19 +288,18 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
 
     const home = project(base);
     put(home, '[x]', TINT.you, -1);
-    // The name goes on whichever side has room, or is left out rather than cut short.
-    const altitude = Math.asin(base[0] * sun[0] + base[1] * sun[1] + base[2] * sun[2]) / RAD;
-    const name = `${label}${altitude > -0.8 ? 'day' : altitude > -6 ? 'twilight' : 'night'} `;
-    const fits = (offset: number) => [...name].every((_, i) => grid.seen((home % columns) + offset + i, Math.floor(home / columns)));
-    if (home >= 0) for (const offset of [2, -1 - name.length]) if (fits(offset)) { put(home, name, TINT.you, offset); break; }
+    if (!caption || captionAt !== sunAt) { caption = nextSun(sun, baseLat, baseLon); captionAt = sunAt; }
+    // The name goes on whichever side has room, shortened or left out rather than cut off.
+    if (home >= 0) naming: for (const name of [` ${label}, ${caption} `, ` ${label} `]) for (const offset of [2, -1 - name.length]) if (fits(home, offset, name.length)) { put(home, name, TINT.you, offset); break naming; }
 
-    // Paint only what changed.
+    // Paint only what changed, and skip the part under the calculator.
     const width = cellWidth * ratio, tall = cellHeight * ratio;
-    for (let i = 0; i < frame.length; i++) {
+    const lastColumn = Math.min(columns, grid.width), lastRow = Math.min(rows, grid.rows);
+    for (let row = 0; row < lastRow; row++) for (let column = 0, i = row * columns; column < lastColumn; column++, i++) {
       const value = frame[i];
       if (value === shown[i]) continue;
       shown[i] = value;
-      const x = (i % columns) * width, y = Math.floor(i / columns) * tall;
+      const x = column * width, y = row * tall;
       pen.clearRect(x, y, width, tall);
       if (value) pen.drawImage(atlas, (value & 127) * width, (value >> 7) * tall, width, tall, x, y, width, tall);
     }
@@ -280,12 +321,15 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
   }
 
   return {
-    setBase({ lat: baseLat, lon: baseLon, label: name }) {
+    setBase({ lat: nextLat, lon: nextLon, label: name }) {
+      baseLat = nextLat;
+      baseLon = nextLon;
+      caption = '';
       const a = baseLat * RAD, o = baseLon * RAD;
       base = [Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)];
       // Launch north-west, over the pole, where the flight stays in view.
       heading = [-0.8 * Math.sin(a) * Math.cos(o) + 0.6 * Math.sin(o), -0.8 * Math.sin(a) * Math.sin(o) - 0.6 * Math.cos(o), 0.8 * Math.cos(a)];
-      label = ` ${name}, `;
+      label = name;
       // Look from south of the base so it sits in the upper half of the disc.
       const first = Number.isNaN(lat);
       targetLat = baseLat - 26;

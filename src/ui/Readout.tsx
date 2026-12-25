@@ -78,7 +78,7 @@ export function Readout({ standards, result, status }: { standards: Standards; r
     <Gauge standards={standards} result={result} />
     <dl data-sky-clear>
       {result.components.map((item, i) => <div key={item.component.id}>
-        <dt><b class={`part-${i % 3}`} aria-hidden="true">{GLYPHS[i % GLYPHS.length]}</b> {item.component.name}</dt>
+        <dt><b class={`part-${i % 3}`} aria-hidden="true">{GLYPHS[i % GLYPHS.length]}</b> <span>{item.component.name}</span></dt>
         <dd>{!item.event ? 'Exempt'
           : item.entered === null ? <span class="quiet">{item.available ? `of ${item.available}` : 'Pass or fail'}</span>
           : item.available ? <>{item.points.toFixed(1)} <span class="quiet">of {item.available}</span></>

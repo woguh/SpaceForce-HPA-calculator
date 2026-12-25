@@ -1,5 +1,5 @@
 /** Rare sights: one at a time, a while apart, drawn with the same characters as the rest of the sky. */
-export type Tint = 'star' | 'dim' | 'land' | 'air' | 'craft';
+export type Tint = 'star' | 'dim' | 'land' | 'orbit' | 'craft';
 
 export interface Grid {
   rows: number;
@@ -102,7 +102,7 @@ function saucer(grid: Grid): Scene | null {
       const arrive = Math.min(1, time / 3.5), leave = Math.max(0, time - 11);
       const x = Math.round(spot.x - (spot.x + 9) * (1 - arrive) ** 3 + leave * leave * 45);
       const y = Math.round(spot.y + (leave ? -leave * leave * 9 : Math.sin(time * 1.6)));
-      sprite(put, x, y, ['  .-.', Math.floor(time * 3) % 2 ? '<=o=o=>' : '<o=o=o>'], 'air', true);
+      sprite(put, x, y, ['  .-.', Math.floor(time * 3) % 2 ? '<=o=o=>' : '<o=o=o>'], 'orbit', true);
     },
   };
 }

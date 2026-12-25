@@ -58,7 +58,7 @@ function EventSection({ standards, entry, score, onChange }: { standards: Standa
       <h2 id={heading}>{component.name}</h2>
       <p class={`points ${!event || score.entered === null ? '' : !score.metMinimum ? 'fail' : score.points === score.available ? 'pass' : ''}`}>
         {!event ? 'Exempt' : event.passFail ? score.entered === null ? 'Pass or fail' : score.metMinimum ? 'Pass' : 'Fail'
-          : <><strong>{score.entered === null ? '--' : score.points.toFixed(1)}</strong> of {score.available}</>}
+          : score.entered === null ? `Up to ${score.available} points` : <><strong>{score.points.toFixed(1)}</strong> of {score.available}</>}
       </p>
     </header>
     <Radios
@@ -94,6 +94,7 @@ function ResultEntry({ standards, entry, event, score, onChange }: { standards: 
         <NumberField label="min" name={`${event.name} minutes`} value={typed.main} max={Math.floor(LIMITS.time / 60)} onChange={main => set(main, typed.seconds)} onTime={set} />
         <NumberField label="sec" name={`${event.name} seconds`} value={typed.seconds} max={59} onChange={seconds => set(typed.main, seconds)} onTime={set} />
       </> : <NumberField label={event.unit} name={`${event.name}, ${event.unit}`} value={typed.main} max={largest} onChange={main => set(main, null)} />}
+      <Hints standards={standards} entry={entry} event={event} score={score} />
       <div class="nudge">
         {[-step, step].map(amount => <button
           key={amount} type="button" class="button"
@@ -105,11 +106,10 @@ function ResultEntry({ standards, entry, event, score, onChange }: { standards: 
     <Slider
       label={`${event.name} slider`} value={score.entered} rest={minimum} low={low} high={high}
       spoken={score.entered === null ? 'Not entered' : formatResult(event, score.entered)}
-      worst={{ value: minimum, text: `${text(minimum)} ${event.passFail ? 'limit' : 'min'}` }}
+      worst={{ value: minimum, text: `${text(minimum)} ${event.passFail ? 'limit' : 'minimum'}` }}
       best={{ value: score.maximum ? best : low, text: score.maximum ? `${text(best)} max` : '' }}
       onChange={setValue}
     />
-    <Hints standards={standards} entry={entry} event={event} score={score} />
   </div>;
 }
 
@@ -118,7 +118,7 @@ function Hints({ standards, entry, event, score }: { standards: Standards; entry
   const group = standards.altitudeGroups.find(item => item.id === altitudeGroup(standards, entry))!.name;
   const level = event.id === 'hamr' && entered !== null ? ` ${formatResult(event, entered)} is ${hamrLevel(entered)}.` : '';
   let advice: string;
-  if (entered === null) advice = event.passFail ? `Finish in ${formatTime(score.minimum!.result)} or faster to pass.` : 'Enter a result to see your points.';
+  if (entered === null) advice = event.passFail ? `Finish in ${formatTime(score.minimum!.result)} or faster to pass.` : '';
   else if (!metMinimum) advice = `${formatGap(event, entered, next!.result)} to reach the minimum of ${formatResult(event, next!.result)}.`;
   else if (event.passFail) advice = 'Within the limit. Your total is worked out from the other events.';
   else if (next) advice = `${formatGap(event, entered, next.result)} for ${next.points.toFixed(1)} points.`;
@@ -130,7 +130,7 @@ function Hints({ standards, entry, event, score }: { standards: Standards; entry
     else if (event.better === 'lower') altitude = `${group} altitude takes off ${adjustment} s, so this scores as ${formatTime(scored!)}.`;
     else altitude = `${group} altitude adds ${adjustment}, so this scores as ${formatResult(event, scored!)}.`;
   }
-  return <p class="hint"><strong>{advice}</strong>{level}{altitude && ` ${altitude}`}</p>;
+  return <p class="hint">{entered === null ? advice : <strong>{advice}</strong>}{level}{altitude && ` ${altitude}`}</p>;
 }
 
 /** "Below 0.50 is Fit to Fight, 0.50 to 0.54 is Health Maintenance, and 0.55 or more fails." */
@@ -149,11 +149,11 @@ function WaistSection({ waist, rules, onChange }: { waist: WaistEntry; rules: St
   return <section aria-labelledby="waist-heading">
     <header>
       <h2 id="waist-heading">Waist to height</h2>
-      <p class={`points ${status}`}>{ratio === null ? <strong>--</strong> : <><strong>{ratio.toFixed(2)}</strong> {rating}</>}</p>
+      <p class={`points ${status}`}>{ratio === null ? 'Pass or fail' : <><strong>{ratio.toFixed(2)}</strong> {rating}</>}</p>
     </header>
     <div class="typing waist">
       {boxes.map(([key, label, name]) => <div class="number" key={key}><label>
-        <input type="text" inputMode="decimal" autoComplete="off" maxLength={6} aria-label={name} value={waist[key]} onInput={event => onChange({ ...waist, [key]: event.currentTarget.value })} />
+        <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" maxLength={6} aria-label={name} value={waist[key]} onInput={event => onChange({ ...waist, [key]: event.currentTarget.value })} />
         <span aria-hidden="true">{label}</span>
       </label></div>)}
       {Object.values(waist).some(Boolean) && <button type="button" class="button plain" onClick={() => onChange(BLANK_WAIST)}>Clear</button>}
