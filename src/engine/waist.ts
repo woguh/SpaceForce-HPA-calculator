@@ -8,7 +8,7 @@ export interface WaistEntry {
 export const BLANK_WAIST: WaistEntry = { feet: '', inches: '', waist: '' };
 
 export interface WaistResult {
-  /** caution: passes, but not in the healthiest range. */
+  /** caution: passes, but not in the healthiest range. fail: over the ratio limit, which may lead to a body fat check. */
   status: 'blank' | 'invalid' | 'pass' | 'caution' | 'fail';
   ratio: number | null;
   rating: string;

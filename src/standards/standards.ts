@@ -46,7 +46,12 @@ export interface StandardsFile {
   passLimits: Record<string, Record<Sex, Record<string, Record<string, string | number>>>>;
   scores: Record<Sex, Record<string, Record<string, FileRow[]>>>;
   /** Ratings go highest ratio first. The last is the healthiest; any other passing one is shown as a caution. */
-  waistRatio: { failAtOrAbove: number; ratings: { from: number; name: string }[] };
+  waistRatio: {
+    failAtOrAbove: number;
+    /** Highest body fat percentage that still meets the standard. When given, a failing ratio leads to a body fat check instead of a fail. */
+    bodyFatLimits?: Record<Sex, number>;
+    ratings: { from: number; name: string }[];
+  };
 }
 
 /** Best result first, exactly as the chart lists them. */

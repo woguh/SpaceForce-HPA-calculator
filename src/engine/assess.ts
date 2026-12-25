@@ -5,7 +5,7 @@ const tenth = (value: number) => Math.round(value * 10) / 10;
 /** The total out of 100. Works in whole tenths of a point, because 33.9 of 40 is 84.75 but comes out a hair under it in decimals. */
 const outOf100 = (earned: number, available: number) => Math.round((Math.round(earned * 10) * 100) / available) / 10;
 
-/** With a component exempt or walked, a pass has this one category and none of the rated ones (SPFMAN 36-2905, 3.8.1.3). */
+/** With a component exempt or walked, a pass has this one category and none of the rated ones (SPFMAN 36-2905, 3.6.2). */
 export const PARTIAL_RATING = 'Passing';
 
 export interface Step {

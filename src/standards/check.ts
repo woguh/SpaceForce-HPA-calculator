@@ -32,6 +32,8 @@ export function checkStandards(input: unknown): string[] {
   const inRange = (value: unknown, low: number, high: number) => typeof value === 'number' && Number.isFinite(value) && value >= low && value <= high;
   if (!inRange(file.passingScore, 1, 100)) say('"passingScore" should be between 1 and 100.');
   if (!inRange(file.waistRatio.failAtOrAbove, 0.3, 1)) say('"waistRatio.failAtOrAbove" should be a ratio such as 0.55.');
+  const fat = file.waistRatio.bodyFatLimits;
+  if (fat !== undefined && !(isObject(fat) && SEXES.every(sex => inRange(fat[sex], 1, 100)))) say('"waistRatio.bodyFatLimits" should give a percentage for male and female.');
   const bands = file.waistRatio.ratings;
   if (!Array.isArray(bands) || !bands.length || !bands.every((band, i) => isObject(band) && typeof band.name === 'string' && inRange(band.from, 0, 1) && (i === 0 || band.from < bands[i - 1].from)) || bands.at(-1).from !== 0) say('"waistRatio.ratings" should list a name and a "from" ratio for each, highest first, ending at 0.');
   else if (bands.length > 1 && !bands.some(band => band.from === file.waistRatio.failAtOrAbove)) say('One of "waistRatio.ratings" should start at the failing ratio.');

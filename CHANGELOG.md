@@ -4,12 +4,13 @@ What changed in each version, newest first.
 
 ## December 25, 2026, corrections
 
-Two results can differ from before. Both now follow SPFMAN 36-2905. Points for each event have not changed.
+Some results can differ from before. They now follow SPFMAN 36-2905. Points for each event have not changed.
 
 ### Changed results
 
 - **Waist to height is cut to two decimals, not rounded.** A 39.5 inch waist at 6 feet is 0.5486. That now counts as 0.54 and passes. It was shown as 0.55 and failed.
 - **Partial assessments are rated Passing.** With an exempt component or the 2 km walk, a pass is no longer called Fit to Fight or Health Maintenance.
+- **A ratio of 0.55 or more is no longer called a fail.** It leads to a body fat check, and the limits are shown: 26% for men and 36% for women.
 - **Scaled totals round correctly.** With an exempt component, some totals showed 0.1 too low, such as 84.7 for 84.75. No pass or fail changes.
 
 ### Fixed

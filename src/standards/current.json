@@ -125,6 +125,7 @@
   },
   "waistRatio": {
     "failAtOrAbove": 0.55,
+    "bodyFatLimits": {"male":26,"female":36},
     "ratings": [
       {"from":0.55,"name":"Health Concern"},
       {"from":0.5,"name":"Health Maintenance"},

@@ -133,14 +133,16 @@ function Hints({ standards, entry, event, score }: { standards: Standards; entry
   return <p class="hint">{entered === null ? advice : <strong>{advice}</strong>}{level}{altitude && ` ${altitude}`}</p>;
 }
 
-/** "Below 0.50 is Fit to Fight, 0.50 to 0.54 is Health Maintenance, and 0.55 or more fails." */
-export function waistBands({ failAtOrAbove, ratings }: Standards['waistRatio']): string {
+/** "Below 0.50 is Fit to Fight, 0.50 to 0.54 is Health Maintenance, and 0.55 or more needs a body fat check. ..." */
+export function waistBands({ failAtOrAbove, bodyFatLimits, ratings }: Standards['waistRatio']): string {
   const passing = ratings.filter(item => item.from < failAtOrAbove).reverse();
   const parts = passing.map((item, i) => {
     const end = passing[i + 1]?.from ?? failAtOrAbove;
     return `${i ? `${item.from.toFixed(2)} to ${(end - 0.01).toFixed(2)}` : `Below ${end.toFixed(2)}`} is ${item.name}`;
   });
-  return `${parts.join(', ')}, and ${failAtOrAbove.toFixed(2)} or more fails.`;
+  const over = `${parts.join(', ')}, and ${failAtOrAbove.toFixed(2)} or more`;
+  if (!bodyFatLimits) return `${over} fails.`;
+  return `${over} needs a body fat check. Men meet the standard at ${bodyFatLimits.male}% or less, women at ${bodyFatLimits.female}% or less.`;
 }
 
 function WaistSection({ waist, rules, onChange }: { waist: WaistEntry; rules: Standards['waistRatio']; onChange: (waist: WaistEntry) => void }) {
@@ -149,7 +151,7 @@ function WaistSection({ waist, rules, onChange }: { waist: WaistEntry; rules: St
   return <section aria-labelledby="waist-heading">
     <header>
       <h2 id="waist-heading">Waist to height</h2>
-      <p class={`points ${status}`}>{ratio === null ? 'Pass or fail' : <><strong>{ratio.toFixed(2)}</strong> {rating}</>}</p>
+      <p class={`points ${status}`}>{ratio === null ? 'No points' : <><strong>{ratio.toFixed(2)}</strong> {rating}</>}</p>
     </header>
     <div class="typing waist">
       {boxes.map(([key, label, name]) => <div class="number" key={key}><label>
@@ -160,7 +162,7 @@ function WaistSection({ waist, rules, onChange }: { waist: WaistEntry; rules: St
     </div>
     <p class="hint">
       {status === 'invalid' && <strong class="error">Use numbers above zero, in inches. </strong>}
-      {ratio !== null && <strong>{status === 'fail' ? 'Does not pass. ' : 'Passes. '}</strong>}
+      {ratio !== null && <strong>{status !== 'fail' ? 'Passes. ' : rules.bodyFatLimits ? 'Not a fail yet. A body fat check comes next. ' : 'Does not pass. '}</strong>}
       {waistBands(rules)} It is a separate check that adds no points.
     </p>
   </section>;

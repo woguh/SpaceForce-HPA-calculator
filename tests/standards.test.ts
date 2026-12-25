@@ -33,6 +33,7 @@ test('mistakes in a new file are caught and located', () => {
     [/run20 altitude: use "subtractSeconds"/, file => { file.altitudeAdjustments.run20 = null; }],
     [/run20 altitude, row 1: should list/, file => { file.altitudeAdjustments.run20.subtractSeconds[0] = null; }],
     [/male under25 run20, row 2: the result should be a time/, file => { file.scores.male.under25.run20[1] = null; }],
+    [/"waistRatio.bodyFatLimits" should give/, file => { file.waistRatio.bodyFatLimits = { male: 26 }; }],
     [/The first group starts at 0/, file => { file.altitudeGroups[0].fromFeet = 10; }],
   ];
   for (const [message, change] of cases) assert.match(broken(change).join('\n'), message);

@@ -31,7 +31,7 @@ The check finds typos, missing rows and values out of order. It cannot tell whet
 | `altitudeGroups` | Altitude groups and the elevation in feet where each starts. |
 | `altitudeAdjustments` | Seconds taken off a time, by run time and altitude group, or shuttles added. |
 | `passLimits` | The slowest passing time for pass or fail events, by sex, age and altitude group. |
-| `waistRatio` | The waist-to-height ratio that fails, after cutting it to two decimals without rounding, and the name of each range, highest first. A passing range other than the last is shown in yellow. |
+| `waistRatio` | The waist-to-height ratio that fails, after cutting it to two decimals without rounding, and the name of each range, highest first. A passing range other than the last is shown in yellow. `bodyFatLimits` is the highest body fat percentage allowed when the ratio is over the limit. |
 | `scores` | The scoresheets, by sex, age and event. |
 
 Each scoresheet row is `[result, points]`, best result first. The last row is the minimum to pass:
