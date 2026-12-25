@@ -1,7 +1,7 @@
 /*
  * Two themes, dark (the default) and light, both neutral grays so the colours carry meaning.
  * In both, amber is always "you": your results, your base, your craft. Green is passing,
- * rose is failing and yellow is passing with room to improve.
+ * rose is failing and yellow is passing with room to improve. Blue is only ever the Earth.
  */
 @font-face {
   font-family: 'Martian Mono';
@@ -14,9 +14,11 @@
 :root {
   color-scheme: dark;
   --night: #000000;
-  --hull: #101010;
-  --raised: #1d1d1d;
-  --line: #3b3b3b;
+  --hull: #0c0c0c;
+  --raised: #1c1c1c;
+  /* Rules divide the page quietly. Lines go round things you can press or type in. */
+  --rule: #262626;
+  --line: #484848;
   --text: #f0f0f0;
   --quiet: #a9a9a9;
   --you: #ffb859;
@@ -25,18 +27,25 @@
   --caution: #ffee6b;
   --sky-star: #d6d6d6;
   --sky-dim: #6a6a6a;
-  --sky-sea: #454545;
-  --sky-land: #b9b9b9;
-  --sky-night: #5a5a5a;
-  --sky-air: #79c78d;
+  /* The Earth in daylight, from full sun to dusk, then the night side. */
+  --sky-glint: #d9edff;
+  --sky-shine: #5b9fe0;
+  --sky-sea: #3d78b3;
+  --sky-deep: #274d74;
+  --sky-lit: #f2f2f2;
+  --sky-land: #b0b0b0;
+  --sky-dusk: #757575;
+  --sky-night: #55585e;
+  --sky-air: #64adf0;
+  --sky-rim: #47566a;
   --sky-craft: #979797;
   --sky-you: var(--you);
   --sky-city: #ffd98a;
   --sky-orbit: var(--pass);
   --sky-fall: var(--fail);
-  --earth-x: 26;
-  --earth-y: 92;
-  --earth-size: 43;
+  --earth-x: 50;
+  --earth-y: 97;
+  --earth-size: 47;
 }
 
 :root[data-theme='light'] {
@@ -44,7 +53,8 @@
   --night: #f1f1f1;
   --hull: #ffffff;
   --raised: #e9e9e9;
-  --line: #b8b8b8;
+  --rule: #dddddd;
+  --line: #a6a6a6;
   --text: #141414;
   --quiet: #555555;
   --you: #8f4700;
@@ -53,17 +63,23 @@
   --caution: #6d5700;
   --sky-star: #333333;
   --sky-dim: #6e6e6e;
-  --sky-sea: #8a8a8a;
-  --sky-city: #b35f00;
-  --sky-land: #3d3d3d;
+  --sky-glint: #ffffff;
+  --sky-shine: #8db7de;
+  --sky-sea: #5b92c7;
+  --sky-deep: #2d5f92;
+  --sky-lit: #a0a0a0;
+  --sky-land: #747474;
+  --sky-dusk: #464646;
   --sky-night: #0a0a0a;
-  --sky-air: #14713a;
+  --sky-city: #b35f00;
+  --sky-air: #2f74bb;
+  --sky-rim: #7c93ab;
   --sky-craft: #4a4a4a;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { background: var(--night); scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
+html { background: var(--night); scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line) var(--hull); -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
@@ -76,7 +92,7 @@ body {
 }
 
 h1, h2, h3, p, dl, dd, ul, pre, fieldset { margin: 0; padding: 0; }
-h2 { font-size: 20px; font-weight: 700; font-stretch: 100%; line-height: 1.2; }
+h2 { font-size: 20px; font-weight: 700; font-stretch: 112.5%; line-height: 1.2; letter-spacing: -0.02em; }
 h3 { font-size: 14px; font-weight: 700; }
 pre { font-family: inherit; }
 button, input, select, textarea { font: inherit; font-stretch: inherit; color: inherit; }
@@ -87,30 +103,31 @@ a { color: inherit; text-underline-offset: 3px; }
 
 :focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
 
-/* Layout: a rail that stays put over the sky, and one sheet to fill in. */
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 720px) minmax(0, 6vw); min-height: 100vh; }
+/* Layout: a rail that stays put over the sky, and one sheet to fill in. The score, the Earth and the open sky share a centre line. */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 760px); min-height: 100vh; }
 .sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 .rail {
   position: sticky; top: 0; height: 100vh; height: 100dvh;
   display: flex; flex-direction: column; gap: 22px;
-  width: min(100%, 480px); margin: 0 auto; padding: 32px 32px 24px;
+  width: min(100%, max(480px, 60vh)); margin: 0 auto; padding: 20px 32px 24px;
   container-type: inline-size;
 }
 .rail h1 { font-size: 18px; font-weight: 700; font-stretch: 100%; line-height: 1.3; }
 .rail header p { color: var(--quiet); font-size: 12px; }
 .rail header, .copy, .status { width: fit-content; }
-.rail footer { margin-top: auto; display: grid; gap: 6px; width: fit-content; font-size: 12px; }
-.rail footer .radios { gap: 0 16px; }
-.rail footer div { display: flex; align-items: center; gap: 20px; }
 
-.sheet { position: relative; background: var(--hull); border-inline: 1px solid var(--line); padding: 0 40px 32px; }
-.sheet > section { padding: 28px 0; border-bottom: 1px solid var(--line); }
+.sheet { position: relative; background: var(--hull); border-left: 1px solid var(--rule); padding: 0 48px 40px; }
+.sheet > section { padding: 32px 0; border-bottom: 1px solid var(--rule); }
 .sheet section > * + * { margin-top: 16px; }
-.sheet section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.sheet section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 28px; }
 .sheet section > .hint { max-width: 74ch; }
 
-nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; margin: 0 -40px; padding: 12px 40px; background: var(--hull); border-bottom: 1px solid var(--line); }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 -48px; padding: 12px 48px; background: var(--hull); border-bottom: 1px solid var(--rule); }
+.tools { display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+.tools .link { text-decoration: none; }
+.tools .link:hover { text-decoration: underline; }
+nav { display: flex; gap: 8px; margin-left: -2ch; }
 nav button { border: 0; background: none; padding: 8px 0; color: var(--quiet); cursor: pointer; white-space: pre; }
 nav button::before { content: '  '; content: '  ' / ''; }
 nav button::after { content: '  '; content: '  ' / ''; }
@@ -127,16 +144,18 @@ nav button[aria-current]::after { content: ' ]'; content: ' ]' / ''; }
 .digits b { display: inline-block; vertical-align: top; background: var(--ink); color: color-mix(in srgb, var(--ink) 86%, var(--night)); }
 .gauge { line-height: 1.35; color: var(--quiet); }
 .gauge b { font-weight: 800; }
-.status strong { display: block; font-size: 20px; font-weight: 700; font-stretch: 100%; line-height: 1.3; }
+.status strong { display: block; font-size: 22px; font-weight: 700; font-stretch: 112.5%; line-height: 1.3; letter-spacing: -0.02em; }
 .status span { color: var(--quiet); }
 .pass .digits { --ink: var(--pass); }
 .fail .digits { --ink: var(--fail); }
 .pass .status strong { color: var(--pass); }
 .fail .status strong { color: var(--fail); }
-.readout[data-stage='start'] .digits { --ink: color-mix(in srgb, var(--sky-craft) 70%, var(--night)); }
-.readout dl { display: grid; gap: 2px; width: 100%; max-width: 270px; }
-.readout dl div { display: flex; justify-content: space-between; gap: 16px; }
-.readout dd { font-weight: 600; }
+/* Nothing entered yet: the numerals are only typed out, and turn solid once there is a score. */
+.readout[data-stage='start'] .digits b { background: none; color: var(--sky-dim); }
+/* One column per event, under the stack they add up to. */
+.readout dl { display: grid; grid-auto-flow: column; justify-content: start; gap: 0 clamp(20px, 7cqw, 44px); width: fit-content; }
+.readout dt span { color: var(--quiet); }
+.readout dd { font-size: 14px; font-weight: 600; }
 .readout dd .quiet { font-weight: 400; }
 .part-0 { color: var(--you); }
 .part-1 { color: var(--text); }
@@ -145,10 +164,12 @@ nav button[aria-current]::after { content: ' ]'; content: ' ]' / ''; }
 .scorebar { display: none; }
 
 /* Controls */
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); background: var(--raised); font-weight: 600; cursor: pointer; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); background: none; font-weight: 600; cursor: pointer; }
 .button:hover:not(:disabled) { border-color: var(--you); }
 .button:active:not(:disabled) { background: var(--line); }
 .button:disabled { color: var(--quiet); cursor: not-allowed; opacity: 0.75; }
+/* Nothing to copy yet. The space stays, so the page does not jump when it appears. */
+.copy .button:disabled { visibility: hidden; }
 .button.plain { background: none; border-color: transparent; color: var(--quiet); }
 .button.plain:hover { color: var(--text); }
 .link { padding: 4px 0; border: 0; background: none; color: var(--quiet); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -161,7 +182,13 @@ a.link { display: inline-flex; align-items: center; }
 
 .field { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .field > span { color: var(--quiet); font-size: 12px; }
-select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background-color: var(--night); cursor: pointer; text-overflow: ellipsis; }
+select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 0; background: var(--night); cursor: pointer; text-overflow: ellipsis; }
+/* A caret drawn to match, in place of the browser's own. */
+select {
+  appearance: none; padding-right: 34px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--quiet) 50%), linear-gradient(-45deg, transparent 50%, var(--quiet) 50%);
+  background-position: right 18px center, right 12px center; background-size: 6px 6px; background-repeat: no-repeat;
+}
 select:hover { border-color: var(--you); }
 option, optgroup { background: var(--hull); color: var(--text); }
 .profile { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
@@ -177,44 +204,53 @@ option, optgroup { background: var(--hull); color: var(--text); }
 .radios input:focus-visible + span { outline: 2px solid var(--you); outline-offset: 4px; }
 /* Sex decides which chart is used, so it gets full buttons. */
 .profile .radios { flex-wrap: nowrap; gap: 8px; }
-.profile .radios label { flex: 1; justify-content: center; height: 44px; border: 1px solid var(--line); background: var(--night); font-size: 16px; }
+.profile .radios label { flex: 1; justify-content: center; height: 44px; border: 1px solid var(--line); background: var(--night); }
 .profile .radios label:hover { border-color: var(--you); }
-.profile .radios label:has(:checked) { border-color: var(--you); background: var(--raised); box-shadow: inset 0 0 0 1px var(--you); }
+.profile .radios label:has(:checked) { border-color: var(--quiet); background: var(--raised); }
 .profile .radios input:checked + span { font-weight: 700; }
 
 .entry { display: grid; gap: 14px; }
-.typing { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 20px; }
-.number label { display: flex; align-items: baseline; gap: 8px; color: var(--quiet); }
-.number input { width: 3.6ch; padding: 2px 0; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: none; color: var(--you); font-size: 32px; font-weight: 700; line-height: 1.2; text-align: center; caret-color: var(--you); }
-.number input[inputmode='decimal'] { width: 4.6ch; font-size: 26px; }
-.number input:hover { border-color: var(--quiet); }
-.number input:focus { outline: none; border-color: var(--you); background: var(--raised); }
+.typing { display: flex; flex-wrap: wrap; align-items: start; gap: 10px 20px; }
+/* What the number earns, right beside it. */
+.typing .hint { flex: 1 1 0; min-width: 0; min-height: 52px; align-content: center; line-height: 1.45; }
+.number label { display: flex; align-items: center; gap: 10px; color: var(--quiet); }
+.number input { width: 4.2ch; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 0; background: var(--night); color: var(--you); font-size: 28px; font-weight: 700; text-align: center; caret-color: var(--you); }
+.number input[inputmode='decimal'] { width: 5.2ch; font-size: 24px; }
+.number input:hover { border-color: var(--you); }
+.number input:focus { outline: none; border-color: var(--you); box-shadow: inset 0 0 0 1px var(--you); }
+.number input::placeholder { color: var(--line); opacity: 1; }
 .number input[aria-invalid='true'] { border-color: var(--fail); color: var(--fail); }
 .error { color: var(--fail); }
 .number .error { font-size: 12px; margin-top: 4px; }
-.nudge { display: flex; gap: 8px; margin-left: auto; }
-.nudge .button { min-width: 62px; }
+.nudge { display: flex; margin-left: auto; }
+.nudge .button { min-width: 66px; min-height: 52px; }
+.nudge .button + .button { margin-left: -1px; }
+.nudge .button:hover { z-index: 1; }
+.waist .button { min-height: 52px; }
 
 .points { color: var(--quiet); white-space: nowrap; }
-.points strong { font-size: 26px; font-weight: 700; color: var(--text); }
+.points strong { font-size: 26px; line-height: 1; font-weight: 700; color: var(--text); }
 .points.pass, .points.pass strong { color: var(--pass); }
 .points.fail, .points.fail strong { color: var(--fail); }
 .points.caution, .points.caution strong { color: var(--caution); }
 .hint { color: var(--quiet); }
 .hint strong { color: var(--text); font-weight: 600; }
 
-/* The track shows the chart: hatched is below the minimum, solid earns points, green is the maximum. */
-.slider { position: relative; --thumb: 16px; }
+/* The track shows the chart: hatched is below the minimum, solid earns points, green is full points, and amber is how far past the minimum you are. */
+.slider { position: relative; --thumb: 14px; }
 .slider::before {
   content: ''; position: absolute; inset: 14px calc(var(--thumb) / 2) auto; height: 8px;
   background:
-    linear-gradient(90deg, transparent var(--from), var(--sky-craft) var(--from) var(--to), var(--rest, transparent) var(--to)),
+    linear-gradient(90deg, transparent var(--from), var(--you) var(--from) var(--at, 0%), transparent var(--at, 0%)),
+    linear-gradient(90deg, transparent var(--from), var(--track) var(--from) var(--to), var(--rest, transparent) var(--to)),
     repeating-linear-gradient(90deg, var(--line) 0 3px, transparent 3px 7px);
 }
+.slider { --track: color-mix(in srgb, var(--sky-craft) 62%, var(--hull)); }
 .zones { --rest: var(--pass); }
 .flipped::before {
   background:
-    linear-gradient(90deg, var(--pass) var(--from), var(--sky-craft) var(--from) var(--to), transparent var(--to)),
+    linear-gradient(90deg, transparent var(--at), var(--you) var(--at) var(--to), transparent var(--to)),
+    linear-gradient(90deg, var(--pass) var(--from), var(--track) var(--from) var(--to), transparent var(--to)),
     repeating-linear-gradient(90deg, var(--line) 0 3px, transparent 3px 7px);
 }
 .slider input { position: relative; display: block; width: 100%; height: 36px; margin: 0; appearance: none; background: none; cursor: pointer; touch-action: pan-y; }
@@ -229,7 +265,7 @@ option, optgroup { background: var(--hull); color: var(--text); }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
 caption span { display: block; color: var(--quiet); font-weight: 400; font-size: 12px; }
-th, td { padding: 4px 12px 4px 0; text-align: left; border-top: 1px solid var(--line); font-weight: 400; vertical-align: top; }
+th, td { padding: 4px 12px 4px 0; text-align: left; border-top: 1px solid var(--rule); font-weight: 400; vertical-align: top; }
 td:last-child, thead th:last-child { padding-right: 0; }
 thead th { color: var(--quiet); font-size: 12px; border: 0; }
 .scroll { overflow-x: auto; }
@@ -251,21 +287,26 @@ li::marker { content: '- '; color: var(--quiet); }
   .rail { gap: 14px; padding-top: 20px; }
 }
 @media (min-width: 961px) and (max-width: 1240px) {
-  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 600px) 0; }
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 600px); }
   .rail { padding-inline: 24px; }
-  .sheet { border-right: 0; }
+  .sheet { padding-inline: 32px; }
+  .typing .hint { order: 1; flex-basis: 100%; min-height: 1.45em; }
+  .bar { margin-inline: -32px; padding-inline: 32px; }
 }
 
 @media (max-width: 960px) {
-  :root { --earth-x: 90; --earth-y: 76; --earth-size: 23; }
+  :root { --earth-x: 88; --earth-y: 78; --earth-size: 36; }
   .layout { display: block; }
   /* Only as tall as the part above the sheet, so it can stop once scrolled past. */
   .sky { position: absolute; height: 560px; }
   .rail { position: relative; height: auto; width: 100%; max-width: 560px; margin: 0; padding: 20px 20px 24px; gap: 18px; }
-  .rail footer { margin: 0; width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
-  .sheet { border: 0; border-top: 1px solid var(--line); padding-inline: 20px; }
+  .sheet { border: 0; border-top: 1px solid var(--rule); padding-inline: 20px; }
+  .typing .hint { order: 1; flex-basis: 100%; min-height: 1.45em; }
+  .bar { position: static; display: block; margin-inline: -20px; padding: 0; }
+  .tools { justify-content: flex-end; padding: 0 20px; border-top: 1px solid var(--rule); }
+  .tools .link:first-child { margin-right: auto; }
   .sheet > section { padding: 24px 0; }
-  nav { position: static; margin-inline: -20px; padding: 4px 12px; gap: 0; justify-content: space-between; }
+  nav { margin: 0; padding: 4px 6px; gap: 0; justify-content: space-between; }
   nav button { min-height: 44px; font-size: 13px; }
   html { scroll-padding-top: 76px; }
 
@@ -308,16 +349,17 @@ li::marker { content: '- '; color: var(--quiet); }
   .sheet section > .radios span { display: flex; }
   section:has(.waist) .points { display: grid; justify-items: end; line-height: 1.3; }
   .waist { display: grid; grid-template-columns: repeat(3, 1fr); }
-  .waist label { flex-direction: column; gap: 4px; }
+  .waist label { flex-direction: column; align-items: start; gap: 4px; }
   .waist .number input[inputmode='decimal'] { width: 100%; }
   .waist .button { display: none; }
   .typing { gap: 10px 12px; }
   .number label { gap: 6px; }
-  .number input { font-size: 28px; }
+  .nudge .button { min-width: 56px; padding-inline: 6px; }
+  .number input { font-size: 26px; }
   .filters { gap: 10px; }
   .plan thead { display: none; }
   .plan, .plan tbody, .plan tr, .plan th, .plan td { display: block; }
-  .plan tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .plan tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; padding: 16px 0; border-top: 1px solid var(--rule); }
   .plan th { grid-column: 1 / -1; }
   .plan th, .plan td { padding: 0; border: 0; }
   .plan td::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--quiet); font-size: 12px; }
@@ -334,5 +376,5 @@ li::marker { content: '- '; color: var(--quiet); }
 }
 
 @media print {
-  .sky, nav, .scorebar, .rail footer, .copy { display: none; }
+  .sky, .bar, .scorebar, .copy { display: none; }
 }

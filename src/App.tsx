@@ -9,14 +9,13 @@ import { CURRENT as standards } from './standards/current';
 import { formatDate } from './standards/standards';
 import { keep, loadProfile, PROFILE_KEY, THEME_KEY } from './storage';
 import { Calculator } from './ui/Calculator';
-import { CopyButton, GitHubIcon, Radios } from './ui/fields';
+import { CopyButton, GitHubIcon } from './ui/fields';
 import { GoalPlanner } from './ui/GoalPlanner';
 import { describe, Readout, type Status } from './ui/Readout';
 import type { StandardsView as StandardsViewType } from './ui/StandardsView';
 
 const TABS = [['calculator', 'Calculator'], ['goal', 'Goal planner'], ['standards', 'Standards']] as const;
 type Tab = (typeof TABS)[number][0];
-const THEMES = [{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }];
 
 export function App() {
   const [entry, setEntry] = useState<Entry>(() => fitEntry(standards, loadProfile()));
@@ -56,19 +55,19 @@ export function App() {
       </header>
       <Readout standards={standards} result={result} status={status} />
       <div class="copy" data-sky-clear><CopyButton label="Copy results" disabled={result.stage !== 'complete'} text={() => resultSummary(standards, entry, result)} /></div>
-      <footer data-sky-clear>
-        <Radios label="Theme" value={theme} options={THEMES} onChange={chooseTheme} />
-        <div>
-          <button type="button" class="link" aria-label={paused ? 'Resume the sky animation' : 'Pause the sky animation'} onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
-          <a class="link" href="https://github.com/woguh/SpaceForce-HPA-calculator" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub"><GitHubIcon /></a>
-        </div>
-      </footer>
     </div>
 
     <ScoreBar score={result.stage === 'start' ? null : result.score} status={status} pass={standards.passingScore} />
 
     <main class="sheet" ref={sheet}>
-      <nav aria-label="Views">{TABS.map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>{label}</button>)}</nav>
+      <div class="bar">
+        <nav aria-label="Views">{TABS.map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>{label}</button>)}</nav>
+        <div class="tools">
+          <button type="button" class="link" onClick={() => chooseTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
+          <button type="button" class="link" aria-label={paused ? 'Resume the sky animation' : 'Pause the sky animation'} onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
+          <a class="link" href="https://github.com/woguh/SpaceForce-HPA-calculator" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub"><GitHubIcon /></a>
+        </div>
+      </div>
       {tab === 'calculator' && <Calculator
         standards={standards} entry={entry} result={result} waist={waist} onChange={update} onWaist={setWaist} onPlan={() => open('goal')}
         onReset={() => { setEntry(fitEntry(standards)); setWaist(BLANK_WAIST); }}
@@ -112,7 +111,7 @@ function ScoreBar({ score, status, pass }: { score: number | null; status: Statu
   }, [away]);
   if (!away) return null;
   return <button ref={bar} type="button" class={`scorebar ${status.tone}`} style={{ '--score': `${score ?? 0}%`, '--mark': `${pass}%` }} onClick={() => window.scrollTo({ top: 0 })}>
-    <strong>{score === null ? '--' : score.toFixed(1)}</strong>
+    {score !== null && <strong>{score.toFixed(1)}</strong>}
     <span><b>{status.title}</b><small>{status.detail}</small></span>
     <span class="hidden">Back to the top</span>
   </button>;

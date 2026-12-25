@@ -66,3 +66,19 @@ export function sunDirection(date: Date): Vector {
   const longitude = ascension - (280.46062 + 360.98564737 * days) * RAD;
   return [Math.cos(declination) * Math.cos(longitude), Math.cos(declination) * Math.sin(longitude), Math.sin(declination)];
 }
+
+/** The next sunrise or sunset at a place, such as "sunset in 3 h 12 m". */
+export function nextSun(sun: Vector, lat: number, lon: number): string {
+  const tilt = Math.asin(sun[2]);
+  // The sun counts as set once its upper edge, bent up by the air, drops out of sight.
+  const reach = (Math.sin(-0.833 * RAD) - Math.sin(lat * RAD) * sun[2]) / (Math.cos(lat * RAD) * Math.cos(tilt));
+  if (reach <= -1) return 'midnight sun';
+  if (reach >= 1) return 'polar night';
+  const half = Math.acos(reach) / RAD;
+  /** Degrees past local noon, from 0 to 360. */
+  const past = (lon - Math.atan2(sun[1], sun[0]) / RAD + 720) % 360;
+  const day = past < half || past > 360 - half;
+  const minutes = Math.round((((day ? half : 360 - half) - past + 360) % 360) * 4);
+  const hours = Math.floor(minutes / 60);
+  return `${day ? 'sunset' : 'sunrise'} in ${hours ? `${hours} h ` : ''}${minutes % 60} m`;
+}

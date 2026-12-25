@@ -12,9 +12,11 @@ Enter your run, push-ups and sit-ups. See your score, and exactly what earns the
 - **Every event.** Run, HAMR, walk, push-ups, core and exemptions, plus the waist-to-height check.
 - **Your altitude.** Pick your base and the adjustment is applied for you.
 - **A plan.** Choose a target score and see what each event needs.
-- **A live sky.** Real day and night, orbits to scale, and something rare drifting past if you wait.
+- **A live sky.** Real day and night, a countdown to sunset at your base, orbits to scale, and something rare drifting past if you wait.
 
 It runs in your browser. Your results are never sent anywhere.
+
+See [what changed in each version](CHANGELOG.md).
 
 ---
 
