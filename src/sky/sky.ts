@@ -55,7 +55,11 @@ function chart(): Uint8Array {
 
 export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
   const pen = canvas.getContext('2d')!;
+  /** Every character in every tint, each painted the first time it is needed: only a few dozen of the 1,600 ever are. */
   const atlas = document.createElement('canvas');
+  const ink = atlas.getContext('2d')!;
+  const inked = new Uint8Array(TINTS.length << 7);
+  let inks: string[] = [];
   const land = chart();
   const spot: Vector = [0, 0, 0];
 
@@ -63,6 +67,8 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
   let columns = 0, rows = 0;
   let centreX = 0, centreY = 0, radius = 1;
   let backdrop = new Uint16Array(0), frame = new Uint16Array(0), shown = new Uint16Array(0);
+  /** Cells to repaint this frame. */
+  let changed = new Int32Array(0);
   /** Cells under text, left empty so the words stay readable. */
   let clear = new Uint8Array(0);
   let earth = new Uint8Array(0);
@@ -103,16 +109,21 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     paper = style.colorScheme === 'light';
     atlas.width = Math.ceil(cellWidth * ratio) * 128;
     atlas.height = Math.ceil(cellHeight * ratio) * TINTS.length;
-    const ink = atlas.getContext('2d')!;
     ink.font = `${paper ? 700 : 500} ${11 * ratio}px ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Roboto Mono", monospace`;
     ink.textAlign = 'center';
     ink.textBaseline = 'middle';
-    TINTS.forEach((tint, row) => {
-      ink.fillStyle = style.getPropertyValue(`--sky-${tint}`);
-      for (let code = 33; code < 127; code++) ink.fillText(String.fromCharCode(code), (code + 0.5) * cellWidth * ratio, (row + 0.5) * cellHeight * ratio);
-    });
+    inks = TINTS.map(tint => style.getPropertyValue(`--sky-${tint}`));
+    inked.fill(0);
+    inked[0] = 1;
     shown.fill(0);
     pen.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function paintGlyph(value: number) {
+    const code = value & 127, row = value >> 7;
+    inked[value] = 1;
+    ink.fillStyle = inks[row];
+    ink.fillText(String.fromCharCode(code), (code + 0.5) * cellWidth * ratio, (row + 0.5) * cellHeight * ratio);
   }
 
   function layout() {
@@ -145,6 +156,7 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     earth = new Uint8Array(columns * rows);
     backdrop = new Uint16Array(columns * rows);
     frame = new Uint16Array(columns * rows);
+    changed = new Int32Array(columns * rows);
     if (grid.width !== seenColumns || grid.rows !== seenRows) events.reset(clock);
     grid.width = seenColumns;
     grid.rows = seenRows;
@@ -292,16 +304,21 @@ export function createSky(canvas: HTMLCanvasElement, still: boolean): Sky {
     // The name goes on whichever side has room, shortened or left out rather than cut off.
     if (home >= 0) naming: for (const name of [` ${label}, ${caption} `, ` ${label} `]) for (const offset of [2, -1 - name.length]) if (fits(home, offset, name.length)) { put(home, name, TINT.you, offset); break naming; }
 
-    // Paint only what changed, and skip the part under the calculator.
+    // Paint only what changed, and skip the part under the calculator. New characters all go into the
+    // atlas before any cell is drawn, because switching between writing to it and copying from it is slow.
     const width = cellWidth * ratio, tall = cellHeight * ratio;
     const lastColumn = Math.min(columns, grid.width), lastRow = Math.min(rows, grid.rows);
+    let count = 0;
     for (let row = 0; row < lastRow; row++) for (let column = 0, i = row * columns; column < lastColumn; column++, i++) {
-      const value = frame[i];
-      if (value === shown[i]) continue;
-      shown[i] = value;
-      const x = column * width, y = row * tall;
-      pen.clearRect(x, y, width, tall);
+      if (frame[i] === shown[i]) continue;
+      changed[count++] = i;
+      if (!inked[frame[i]]) paintGlyph(frame[i]);
+    }
+    for (let n = 0; n < count; n++) {
+      const i = changed[n], value = frame[i], x = (i % columns) * width, y = Math.floor(i / columns) * tall;
+      if (shown[i]) pen.clearRect(x, y, width, tall);
       if (value) pen.drawImage(atlas, (value & 127) * width, (value >> 7) * tall, width, tall, x, y, width, tall);
+      shown[i] = value;
     }
   }
 

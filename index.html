@@ -9,16 +9,18 @@
     <meta property="og:description" content="Work out a USSF Human Performance Assessment score, with base altitude adjustments and a target score planner." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#000000" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/martian-mono/files/martian-mono-latin-wdth-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/font/martian-mono.woff2" />
     <script>
-      try { if (localStorage.getItem('ussf_hpa_calculator_theme_v1') === 'light') document.documentElement.dataset.theme = 'light'; } catch {}
+      try { if (localStorage.getItem('ussf_hpa_calculator_theme_v1') === 'light') { document.documentElement.dataset.theme = 'light'; document.querySelector('meta[name=theme-color]').content = '#f1f1f1'; } } catch {}
     </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript><p style="padding: 20px">This calculator needs JavaScript. Turn it on, then reload the page.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

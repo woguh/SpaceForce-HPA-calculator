@@ -1,9 +1,9 @@
 import { BASES } from '../data/bases';
 import { formatGap, formatResult, hamrLevel, type Assessment, type ComponentScore } from '../engine/assess';
-import { altitudeGroup, BLANK, LIMITS, typedFrom, type Entry } from '../engine/entry';
+import { altitudeGroup, BLANK, LIMITS, typedFrom, type Entry, type Typed } from '../engine/entry';
 import { BLANK_WAIST, waistRatio, type WaistEntry } from '../engine/waist';
-import { altitudeLabel, formatTime, type EventSpec, type Sex, type Standards } from '../standards/standards';
-import { NumberField, Radios, Select, Slider } from './fields';
+import { altitudeLabel, formatFeet, formatTime, type EventSpec, type Sex, type Standards } from '../standards/standards';
+import { NumberField, Radios, Select, Slider, useSettled } from './fields';
 
 interface CalculatorProps {
   standards: Standards;
@@ -33,7 +33,7 @@ export function Calculator({ standards, entry, result, waist, onChange, onWaist,
         </optgroup>)}
       </Select>
       <Select label="Test altitude" value={entry.altitude ?? ''} onChange={id => onChange({ altitude: id || null })}>
-        <option value="">{base.feet.toLocaleString('en-US')} ft, {standards.altitudeGroups.find(group => group.id === standards.groupForFeet(base.feet))!.name.toLowerCase()}</option>
+        <option value="">{formatFeet(base.feet)} ft, {standards.altitudeGroups.find(group => group.id === standards.groupForFeet(base.feet))!.name.toLowerCase()}</option>
         {standards.altitudeGroups.map(group => <option key={group.id} value={group.id}>{altitudeLabel(standards, group.id)}</option>)}
       </Select>
     </section>
@@ -68,7 +68,7 @@ function EventSection({ standards, entry, score, onChange }: { standards: Standa
     />
     {event
       ? <ResultEntry key={event.id} standards={standards} entry={entry} event={event} score={score} onChange={onChange} />
-      : <p class="hint">Medically exempt. Your total is worked out from the other events.</p>}
+      : <p class="hint">Medically exempt. Your total comes from the events you take.</p>}
   </section>;
 }
 
@@ -87,6 +87,8 @@ function ResultEntry({ standards, entry, event, score, onChange }: { standards: 
   const step = time ? 10 : 1;
   const largest = LIMITS[event.unit];
   const text = (value: number) => (time ? formatTime(value) : String(value));
+  // Minutes on their own are enough to nudge from.
+  const from = score.entered ?? (time && typed.main !== null && typed.main <= 59 && typed.seconds === null ? typed.main * 60 : null);
 
   return <div class="entry">
     <div class="typing">
@@ -94,12 +96,12 @@ function ResultEntry({ standards, entry, event, score, onChange }: { standards: 
         <NumberField label="min" name={`${event.name} minutes`} value={typed.main} max={Math.floor(LIMITS.time / 60)} onChange={main => set(main, typed.seconds)} onTime={set} />
         <NumberField label="sec" name={`${event.name} seconds`} value={typed.seconds} max={59} onChange={seconds => set(typed.main, seconds)} onTime={set} />
       </> : <NumberField label={event.unit} name={`${event.name}, ${event.unit}`} value={typed.main} max={largest} onChange={main => set(main, null)} />}
-      <Hints standards={standards} entry={entry} event={event} score={score} />
+      <Hints standards={standards} entry={entry} event={event} score={score} typed={typed} />
       <div class="nudge">
         {[-step, step].map(amount => <button
           key={amount} type="button" class="button"
           aria-label={`${event.name}: ${step}${time ? ' seconds' : ''} ${amount < 0 ? 'less' : 'more'}`}
-          onClick={() => setValue(Math.min(largest, Math.max(lower ? 1 : 0, score.entered === null ? minimum : score.entered + amount)))}
+          onClick={() => setValue(Math.min(largest, Math.max(lower ? 1 : 0, from === null ? minimum : from + amount)))}
         >{amount < 0 ? '-' : '+'}{step}{time && ' s'}</button>)}
       </div>
     </div>
@@ -113,14 +115,18 @@ function ResultEntry({ standards, entry, event, score, onChange }: { standards: 
   </div>;
 }
 
-function Hints({ standards, entry, event, score }: { standards: Standards; entry: Entry; event: EventSpec; score: ComponentScore }) {
+function Hints({ standards, entry, event, score, typed }: { standards: Standards; entry: Entry; event: EventSpec; score: ComponentScore; typed: Typed }) {
   const { entered, scored, adjustment, next, metMinimum } = score;
-  const group = standards.altitudeGroups.find(item => item.id === altitudeGroup(standards, entry))!.name;
+  const groupId = altitudeGroup(standards, entry);
+  const group = standards.altitudeGroups.find(item => item.id === groupId)!.name;
+  // Room kept for the longest advice this event gives, so the slider below stays put.
+  const high = groupId !== standards.altitudeGroups[0].id && (event.id in standards.file.altitudeAdjustments || event.id in standards.file.passLimits) ? 1 : 0;
   const level = event.id === 'hamr' && entered !== null ? ` ${formatResult(event, entered)} is ${hamrLevel(entered)}.` : '';
   let advice: string;
-  if (entered === null) advice = event.passFail ? `Finish in ${formatTime(score.minimum!.result)} or faster to pass.` : '';
-  else if (!metMinimum) advice = `${formatGap(event, entered, next!.result)} to reach the minimum of ${formatResult(event, next!.result)}.`;
-  else if (event.passFail) advice = 'Within the limit. Your total is worked out from the other events.';
+  if (entered === null && event.unit === 'time' && (typed.main === null) !== (typed.seconds === null)) advice = typed.main === null ? 'Add the minutes, or 0.' : 'Add the seconds, or 0.';
+  else if (entered === null) advice = event.passFail ? `Finish in ${formatTime(score.minimum!.result)} or faster to pass.` : '';
+  else if (!metMinimum) advice = `${formatGap(event, entered, next!.result)} ${event.passFail ? 'to pass' : 'for the minimum'}.`;
+  else if (event.passFail) advice = 'Within the limit.';
   else if (next) advice = `${formatGap(event, entered, next.result)} for ${next.points.toFixed(1)} points.`;
   else advice = 'Full points.';
 
@@ -130,7 +136,7 @@ function Hints({ standards, entry, event, score }: { standards: Standards; entry
     else if (event.better === 'lower') altitude = `${group} altitude takes off ${adjustment} s, so this scores as ${formatTime(scored!)}.`;
     else altitude = `${group} altitude adds ${adjustment}, so this scores as ${formatResult(event, scored!)}.`;
   }
-  return <p class="hint">{entered === null ? advice : <strong>{advice}</strong>}{level}{altitude && ` ${altitude}`}</p>;
+  return <p class="hint" style={{ '--lines': (event.id === 'hamr' ? 2 : 1) + high, '--high': high }}>{entered === null ? advice : <strong>{advice}</strong>}{level}{altitude && ` ${altitude}`}</p>;
 }
 
 /** "Below 0.50 is Fit to Fight, 0.50 to 0.54 is Health Maintenance, and 0.55 or more needs a body fat check. ..." */
@@ -145,8 +151,11 @@ export function waistBands({ failAtOrAbove, bodyFatLimits, ratings }: Standards[
   return `${over} needs a body fat check. Men meet the standard at ${bodyFatLimits.male}% or less, women at ${bodyFatLimits.female}% or less.`;
 }
 
+const CHECK_WAIST = 'Check these numbers. Enter feet and inches, or inches alone.';
+
 function WaistSection({ waist, rules, onChange }: { waist: WaistEntry; rules: Standards['waistRatio']; onChange: (waist: WaistEntry) => void }) {
   const { status, ratio, rating } = waistRatio(waist, rules);
+  const spoken = useSettled(status === 'invalid' ? CHECK_WAIST : ratio === null ? '' : `Waist to height ${ratio.toFixed(2)}, ${rating}`);
   const boxes: [keyof WaistEntry, string, string][] = [['feet', 'ft', 'Height, feet'], ['inches', 'in tall', 'Height, inches'], ['waist', 'in waist', 'Waist, inches']];
   return <section aria-labelledby="waist-heading">
     <header>
@@ -155,13 +164,14 @@ function WaistSection({ waist, rules, onChange }: { waist: WaistEntry; rules: St
     </header>
     <div class="typing waist">
       {boxes.map(([key, label, name]) => <div class="number" key={key}><label>
-        <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" maxLength={6} aria-label={name} value={waist[key]} onInput={event => onChange({ ...waist, [key]: event.currentTarget.value })} />
+        <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" maxLength={6} aria-label={name} aria-invalid={status === 'invalid'} aria-describedby="waist-result" value={waist[key]} onInput={event => onChange({ ...waist, [key]: event.currentTarget.value })} />
         <span aria-hidden="true">{label}</span>
       </label></div>)}
-      {Object.values(waist).some(Boolean) && <button type="button" class="button plain" onClick={() => onChange(BLANK_WAIST)}>Clear</button>}
+      {Object.values(waist).some(Boolean) && <button type="button" class="button plain" onClick={event => { event.currentTarget.closest('.waist')!.querySelector('input')!.focus(); onChange(BLANK_WAIST); }}>Clear</button>}
     </div>
+    <p id="waist-result" class="hidden" role="status">{spoken}</p>
     <p class="hint">
-      {status === 'invalid' && <strong class="error">Use numbers above zero, in inches. </strong>}
+      {status === 'invalid' && <strong class="error">{CHECK_WAIST} </strong>}
       {ratio !== null && <strong>{status !== 'fail' ? 'Passes. ' : rules.bodyFatLimits ? 'Not a fail yet. A body fat check comes next. ' : 'Does not pass. '}</strong>}
       {waistBands(rules)} It is a separate check that adds no points.
     </p>

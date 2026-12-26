@@ -110,17 +110,26 @@ export function loadStandards(file: StandardsFile): Standards {
   };
 }
 
+/**
+ * "6,160". This and formatDate are spelled out because the first use of the browser's own
+ * number and date formatting loads its language data, which was one of the slowest parts of starting up.
+ */
+export const formatFeet = (feet: number): string => String(feet).replace(/\B(?=(\d{3})+$)/g, ',');
+
 /** "Group 3 (6,000–6,599 ft)" */
 export function altitudeLabel(standards: Pick<Standards, 'altitudeGroups'>, id: string): string {
   const groups = standards.altitudeGroups;
   const index = groups.findIndex(group => group.id === id);
   const { name, fromFeet } = groups[index];
   const next = groups[index + 1];
-  const feet = (value: number) => value.toLocaleString('en-US');
-  if (!next) return `${name} (${feet(fromFeet)} ft and up)`;
-  return index === 0 ? `${name} (below ${feet(next.fromFeet)} ft)` : `${name} (${feet(fromFeet)}–${feet(next.fromFeet - 1)} ft)`;
+  if (!next) return `${name} (${formatFeet(fromFeet)} ft and up)`;
+  return index === 0 ? `${name} (below ${formatFeet(next.fromFeet)} ft)` : `${name} (${formatFeet(fromFeet)}–${formatFeet(next.fromFeet - 1)} ft)`;
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "February 4, 2026" */
 export function formatDate(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const date = new Date(`${iso}T00:00:00Z`);
+  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()}`;
 }

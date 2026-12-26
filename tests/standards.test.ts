@@ -3,7 +3,8 @@ import test from 'node:test';
 import { BASES } from '../src/data/bases';
 import { checkStandards, compareStandards, formatStandards } from '../src/standards/check';
 import { CURRENT } from '../src/standards/current';
-import { loadStandards, type StandardsFile } from '../src/standards/standards';
+import { pack, unpack } from '../src/standards/pack';
+import { loadStandards, SEXES, type StandardsFile } from '../src/standards/standards';
 import { CHART, part, readChart, score } from './helpers';
 
 const broken = (change: (file: any) => void) => { const file = readChart(); change(file); return checkStandards(file); };
@@ -69,4 +70,12 @@ test('changes are described for review, and files survive formatting', () => {
   assert.deepEqual(compareStandards(readChart(), renamed), ['Name: USSF HPA scoring charts is now New charts.', 'Sources changed.']);
   assert.deepEqual(JSON.parse(formatStandards(file)), file);
   assert.deepEqual(compareStandards(readChart(), readChart()), []);
+});
+
+test('packed scoresheets come back exactly', () => {
+  const file = readChart();
+  const shipped = loadStandards({ ...file, scores: unpack(JSON.parse(JSON.stringify(pack(file.scores)))) });
+  for (const sex of SEXES) for (const { id: age } of file.ageBrackets) for (const event of file.events) {
+    if (!event.passFail) assert.deepEqual(shipped.rows(sex, age, event.id), CHART.rows(sex, age, event.id));
+  }
 });

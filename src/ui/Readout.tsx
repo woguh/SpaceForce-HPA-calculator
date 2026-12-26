@@ -72,10 +72,10 @@ export function describe(standards: Standards, result: Assessment): Status {
 export function Readout({ standards, result, status }: { standards: Standards; result: Assessment; status: Status }) {
   const score = result.stage === 'start' ? 100 : result.score;
   return <div class={`readout ${status.tone}`} data-stage={result.stage}>
-    <p class="hidden">Score: {score === null ? 'none' : `${score.toFixed(1)} out of 100`}</p>
+    <p class="hidden">Score: {result.stage === 'start' ? 'none yet' : score === null ? 'none' : `${score.toFixed(1)} out of 100`}</p>
     {score !== null && <Digits text={score.toFixed(1)} />}
     <p class="status" data-sky-clear><strong>{status.title}</strong><span>{status.detail}</span></p>
-    <Gauge standards={standards} result={result} />
+    {result.components.some(item => item.available) && <Gauge standards={standards} result={result} />}
     <dl data-sky-clear>
       {result.components.map((item, i) => <div key={item.component.id}>
         <dt><b class={`part-${i % 3}`} aria-hidden="true">{GLYPHS[i % GLYPHS.length]}</b> <span>{item.component.name}</span></dt>

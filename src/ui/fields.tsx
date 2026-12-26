@@ -1,10 +1,13 @@
 import type { ComponentChildren } from 'preact';
-import { useId, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 
 interface Option {
   value: string;
   label: string;
 }
+
+/** Keeps "1 min" on one line in event names such as "Push-ups, 1 min". */
+export const unbroken = (name: string) => name.replace(/, (\d+) /, ', $1\u00a0');
 
 export function Radios({ label, value, options, onChange }: { label: string; value: string; options: Option[]; onChange: (value: string) => void }) {
   const name = useId();
@@ -12,7 +15,7 @@ export function Radios({ label, value, options, onChange }: { label: string; val
     <legend class="hidden">{label}</legend>
     {options.map(option => <label key={option.value}>
       <input type="radio" name={name} checked={value === option.value} onChange={() => onChange(option.value)} />
-      <span>{option.label}</span>
+      <span>{unbroken(option.label)}</span>
     </label>)}
   </fieldset>;
 }
@@ -22,6 +25,13 @@ export function Select({ label, value, onChange, children }: { label: string; va
     <span>{label}</span>
     <select value={value} onChange={event => onChange(event.currentTarget.value)}>{children}</select>
   </label>;
+}
+
+/** Words for a screen reader, held back until typing stops so half a number is never read out. */
+export function useSettled(words: string): string {
+  const [settled, setSettled] = useState('');
+  useEffect(() => { const timer = setTimeout(() => setSettled(words), 600); return () => clearTimeout(timer); }, [words]);
+  return settled;
 }
 
 interface NumberFieldProps {
@@ -45,14 +55,18 @@ export function NumberField({ label, name, value, max, onChange, onTime }: Numbe
         aria-label={name} aria-invalid={tooHigh} aria-describedby={tooHigh ? id : undefined}
         onInput={event => {
           const box = event.currentTarget;
-          const time = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(box.value);
+          const time = /^\s*(\d{0,2}):(\d{2})\s*$/.exec(box.value);
+          const [minutes, seconds] = box.closest('.typing')?.querySelectorAll('input') ?? [];
+          // ":45" is 45 seconds. In the seconds box it says nothing about the minutes, so they stay.
+          if (time && onTime && !time[1] && box === seconds) { box.value = time[2]; onChange(Number(time[2])); return; }
           if (time && onTime) { onTime(Number(time[1]), Number(time[2])); return; }
           // Typing the colon in 13:25 moves on to the seconds.
-          if (onTime && /^\d{1,2}:$/.test(box.value)) box.closest('.typing')?.querySelectorAll('input')[1].select();
+          const colon = onTime && (box === minutes ? /^\d{0,2}:$/ : /^\d{1,2}:$/).test(box.value);
+          if (colon) seconds.select();
           const digits = box.value.replace(/\D/g, '').slice(0, 3);
           // Letters leave the value unchanged, so the box needs correcting here.
           box.value = digits;
-          onChange(digits ? Number(digits) : null);
+          onChange(digits ? Number(digits) : colon ? 0 : null);
         }}
         onKeyDown={event => {
           const change = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
@@ -63,7 +77,8 @@ export function NumberField({ label, name, value, max, onChange, onTime }: Numbe
       />
       <span aria-hidden={name ? true : undefined}>{label}</span>
     </label>
-    {tooHigh && <p id={id} class="error">Enter {max} or less.</p>}
+    {/* Always on the page, because a live region is only read out when its words change. */}
+    <p id={id} class="error" role="status">{tooHigh && `Enter ${max} or less.`}</p>
   </div>;
 }
 
@@ -114,16 +129,21 @@ export function GitHubIcon() {
 /** A button that reports what happened in its own label. */
 export function CopyButton({ label, text, disabled }: { label: string; text: () => string; disabled?: boolean }) {
   const [state, setState] = useState<'ready' | 'copied' | 'manual'>('ready');
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { if (disabled) setState('ready'); }, [disabled]);
   return <>
     <button type="button" class="button" disabled={disabled} onClick={async () => {
+      clearTimeout(timer.current);
       try {
         await navigator.clipboard.writeText(text());
         setState('copied');
-        setTimeout(() => setState('ready'), 2000);
+        timer.current = window.setTimeout(() => setState('ready'), 2000);
       } catch {
         setState('manual');
       }
     }}>{state === 'copied' ? 'Copied' : label}</button>
+    <span class="hidden" role="status">{state === 'copied' ? 'Results copied' : state === 'manual' ? 'This browser blocked copying. The text to copy is below the button.' : ''}</span>
     {state === 'manual' && !disabled && <label class="manual">
       <span>This browser blocked copying. Select the text and copy it.</span>
       <textarea readOnly rows={8} onFocus={event => event.currentTarget.select()}>{text()}</textarea>

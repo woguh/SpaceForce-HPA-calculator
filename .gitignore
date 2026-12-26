@@ -44,3 +44,6 @@ Thumbs.db
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# Claude Code settings for one computer, which can hold local paths
+.claude/

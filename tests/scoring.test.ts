@@ -176,6 +176,8 @@ test('waist to height is cut to two decimals, never rounded', () => {
   assert.equal(check('5', '10', '').status, 'blank');
   for (const waist of ['abc', '-3', '0']) assert.equal(check('5', '10', waist).status, 'invalid', waist);
   assert.equal(check('0', '0', '30').status, 'invalid');
+  for (const [feet, inches] of [['5', '70'], ['70', ''], ['5', '12'], ['', '130'], ['0', '700']]) assert.equal(check(feet, inches, '40').status, 'invalid', `${feet} ft ${inches} in is not a height`);
+  assert.equal(check('5', '11.5', '40').ratio, 0.55);
 });
 
 test('saved settings keep the profile, never the results, and survive old or damaged data', () => {

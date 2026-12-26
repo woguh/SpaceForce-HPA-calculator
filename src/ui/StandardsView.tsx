@@ -3,7 +3,7 @@ import { formatResult, PARTIAL_RATING } from '../engine/assess';
 import type { Entry } from '../engine/entry';
 import { altitudeLabel, formatDate, SEXES, type Sex, type Standards } from '../standards/standards';
 import { waistBands } from './Calculator';
-import { Select } from './fields';
+import { Select, unbroken } from './fields';
 
 export function StandardsView({ standards, entry }: { standards: Standards; entry: Entry }) {
   return <>
@@ -31,7 +31,7 @@ function Scoresheets({ standards, entry }: { standards: Standards; entry: Entry 
     <div class="sheets">{sheets.map(({ who, bracket, event }) => {
       const rows = standards.rows(who, bracket.id, event.id);
       return <table key={`${who} ${bracket.id} ${event.id}`}>
-        <caption>{event.name}<span>{who === 'male' ? 'Male' : 'Female'}, {bracket.label.toLowerCase()}</span></caption>
+        <caption>{unbroken(event.name)}<span>{who === 'male' ? 'Male' : 'Female'}, {bracket.label.toLowerCase()}</span></caption>
         <thead><tr><th scope="col">Result</th><th scope="col">Points</th></tr></thead>
         <tbody>{rows.map(([result, points]) => <tr key={result}><td>{event.unit === 'time' ? formatResult(event, result) : result}</td><td>{points.toFixed(1)}</td></tr>)}</tbody>
       </table>;

@@ -2,6 +2,52 @@
 
 What changed in each version, newest first.
 
+## December 26, 2026
+
+Steadier, clearer and faster to load. Points for each event have not changed.
+
+### Changed results
+
+- **Impossible heights are caught.** 5 feet 70 inches, or 130 inches, with a 40 inch waist was shown as 0.30 and passing. It now asks you to check the numbers.
+
+### Changed
+
+- **Nothing jumps while you type or drag.** The slider used to move up and down on phones as the advice above it changed length, and headings moved when the first score appeared.
+- **Half a time says what is missing.** With only minutes or seconds typed, it asks for the other. The step buttons count from the minutes you typed instead of replacing them, and ":45" is 45 seconds.
+- **Small phones.** The step buttons stay on the same row at 360 pixels, the title fits on one line, and the filters in Standards are wide enough to read.
+- **Clearer edges.** Boxes, menus and buttons stand out more in both themes.
+- **Everything exempt.** The empty score bar is hidden, because there is no total.
+- **Printing.** Pages print in dark ink on white from either theme, without the sliders and buttons.
+- **Phone toolbar.** The browser's own bar matches the theme.
+
+### Accessibility
+
+- Screen readers no longer hear a score of 100 before anything is entered. They do hear entry errors, the waist to height result, and whether copying worked.
+- Keyboard focus stays in place when a pressed button goes away, and no longer hides under the tab bar.
+- The sliders can be seen in Windows contrast themes.
+- Turning on reduced motion stops the sky right away, without reloading.
+- With JavaScript off, the page says so instead of staying blank.
+
+### Fixed
+
+- Pressing "Copy results" twice no longer cuts "Copied" short, and the text box shown when copying is blocked no longer comes back by itself.
+
+### Performance
+
+| | December 25 | December 26 |
+| --- | --- | --- |
+| Downloaded before first use, gzipped | 71.8 kB | 42.5 kB |
+| First paint on a slow phone | 1.21 s | 0.93 s |
+| Longest freeze while loading on a slow phone | 375 ms | 170 ms |
+| Work per second while idle | 4.4 ms | 4.2 ms |
+
+- The font is cut down to the characters and weights used here, and the page waits up to 0.1 s for it so the text is laid out once.
+- The build packs the scoresheets. `current.json` is still the only file to edit.
+- The sky prepares only the characters it draws.
+- Switching the theme no longer redraws every table in Standards.
+
+Medians from one desktop computer. The slow phone is simulated, with a processor 6 times slower and a 200 kB/s connection.
+
 ## December 25, 2026, corrections
 
 Some results can differ from before. They now follow SPFMAN 36-2905. Points for each event have not changed.
